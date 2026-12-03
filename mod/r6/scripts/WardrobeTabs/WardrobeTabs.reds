@@ -81,7 +81,7 @@ public abstract class WardrobeTabsConfig {
     public static func CameraAreas() -> Int32 = 5;
 
     // Release version, logged once per wardrobe opening.
-    public static func Version() -> String = "1.0.7";
+    public static func Version() -> String = "1.0.8";
     // Routine log lines (try-ons, camera moves, refills, clicks) for development; failures and
     // the opening line are always logged.
     public static func Verbose() -> Bool = false;
@@ -4104,6 +4104,18 @@ private func WardrobeTabsWatchVFocus(screen: ref<WardrobeScreenController>) -> V
     }
 }
 
+// MIME (Nexus 35483) and mods like it keep the inventory's V visible, almost transparent,
+// behind the wardrobe; it must follow the preview image this mod moves, or it shows as a dark
+// double beside V (WardrobeTabsInventory.reds, WardrobeTabsAlignPaperdoll). Nothing happens
+// while the inventory V is hidden, as Equipment-EX leaves it.
+@addMethod(inkPreviewGameController)
+private func WardrobeTabsWatchPaperdoll() -> Void {
+    let player: ref<PlayerPuppet> = WardrobeTabsLocalPlayer(this.GetPlayerControlledObject());
+    if IsDefined(player) && IsDefined(player.m_wtInventory) {
+        player.m_wtInventory.WardrobeTabsAlignPaperdoll();
+    }
+}
+
 @addMethod(inkPreviewGameController)
 protected cb func OnWardrobeTabsWatch(proxy: ref<inkAnimProxy>) -> Bool {
     let screen: ref<WardrobeScreenController> = this as WardrobeScreenController;
@@ -4116,6 +4128,7 @@ protected cb func OnWardrobeTabsWatch(proxy: ref<inkAnimProxy>) -> Bool {
     this.WardrobeTabsWatchVFocus(screen);
     this.WardrobeTabsWatchTryOn(screen);
     this.WardrobeTabsWatchLift(screen);
+    this.WardrobeTabsWatchPaperdoll();
     this.WardrobeTabsWatchPackScroll(screen);
     this.WardrobeTabsWatchTileFit(screen);
     this.WardrobeTabsWatchSearchClear(screen);
