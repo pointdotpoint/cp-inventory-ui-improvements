@@ -208,6 +208,15 @@ public abstract class WardrobeTabsConfig {
     public static func SortButton() -> Int32 = WardrobeTabsConfig.NewOnlyButton() + 1;
     // CLEAR ALL below NEW, shown only while the NEW filter is on: drops every NEW tag.
     public static func ClearNewButton() -> Int32 = WardrobeTabsConfig.SortButton() + 1;
+    // The item-source buttons left of the search box (0..2, in the order of Equipment-EX's
+    // ITEM SOURCE popup, which they replace): WARDROBE STORE, INVENTORY + STASH, INVENTORY.
+    public static func SourceButton(index: Int32) -> Int32 = WardrobeTabsConfig.ClearNewButton() + 1 + index;
+    public static func SourceOf(index: Int32) -> WardrobeItemSource {
+        if index == 0 {
+            return WardrobeItemSource.WardrobeStore;
+        }
+        return index == 1 ? WardrobeItemSource.InventoryAndStash : WardrobeItemSource.InventoryOnly;
+    }
     public static func MinColumns() -> Int32 = 4;
     public static func MaxColumns() -> Int32 = 7;
 
@@ -585,6 +594,11 @@ public let m_wtQuery: String;
 // once it has settled (WardrobeTabsConfig.SearchSettleTicks).
 @addField(WardrobeScreenController)
 public let m_wtTyped: String;
+
+// Right margin of both search boxes (and their X): 10, ending in line with NEW below, unless
+// the moved button panel still shows a button (WEAVE's extras), which then keeps 110.
+@addField(WardrobeScreenController)
+public let m_wtSearchRight: Float;
 
 @addField(WardrobeScreenController)
 public let m_wtTypedTicks: Int32;
@@ -1612,9 +1626,11 @@ private func WardrobeTabsBuildHeader(screen: ref<WardrobeScreenController>, head
     subtitle.Reparent(overlay);
     screen.m_wtSubtitle = subtitle;
 
-    // Equipment-EX's search box and item-source button move here; their callbacks stay
-    // Equipment-EX's. The settings panel's last two children (expand / collapse all) act on
-    // slot headers, which the grid no longer shows.
+    screen.m_wtSearchRight = 10.0;
+    // Equipment-EX's search box and button panel move here; their callbacks stay
+    // Equipment-EX's. The panel's first child opens the ITEM SOURCE popup, which the
+    // item-source buttons replace (WardrobeTabsConfig.SourceButton), so it is hidden. Its
+    // next two (expand / collapse all) act on slot headers, which the grid no longer shows.
     if IsDefined(headerWrapper) {
         let buttons: ref<inkCompoundWidget> = headerWrapper.GetWidgetByIndex(headerWrapper.GetNumChildren() - 1) as inkCompoundWidget;
         if IsDefined(buttons) {
@@ -1622,9 +1638,19 @@ private func WardrobeTabsBuildHeader(screen: ref<WardrobeScreenController>, head
             buttons.SetAnchor(inkEAnchor.TopRight);
             buttons.SetAnchorPoint(1.0, 0.0);
             buttons.SetMargin(new inkMargin(0.0, 18.0, 0.0, 0.0));
+            if buttons.GetNumChildren() >= 1 {
+                buttons.GetWidgetByIndex(0).SetVisible(false);
+            }
             if buttons.GetNumChildren() == 3 {
                 buttons.GetWidgetByIndex(1).SetVisible(false);
                 buttons.GetWidgetByIndex(2).SetVisible(false);
+            }
+            let child: Int32 = 0;
+            while child < buttons.GetNumChildren() {
+                if buttons.GetWidgetByIndex(child).IsVisible() {
+                    screen.m_wtSearchRight = 110.0;
+                }
+                child += 1;
             }
             ArrayPush(screen.m_wtClothingOnly, buttons);
         }
@@ -1634,11 +1660,11 @@ private func WardrobeTabsBuildHeader(screen: ref<WardrobeScreenController>, head
         screen.m_searchInput.UnregisterFromCallback(n"OnInput", screen, n"OnSearchFieldInput");
         screen.m_wtSearchOwned = true;
         screen.m_searchInput.Reparent(overlay);
-        screen.m_searchInput.SetWidth(560.0);
+        screen.m_searchInput.SetWidth(480.0);
         let search: ref<inkWidget> = screen.m_searchInput.GetRootWidget();
         search.SetAnchor(inkEAnchor.TopRight);
         search.SetAnchorPoint(1.0, 0.0);
-        search.SetMargin(new inkMargin(0.0, 18.0, 110.0, 0.0));
+        search.SetMargin(new inkMargin(0.0, 18.0, screen.m_wtSearchRight, 0.0));
         ArrayPush(screen.m_wtClothingOnly, search);
     }
 
@@ -1780,6 +1806,29 @@ private func WardrobeTabsBuildPacks(screen: ref<WardrobeScreenController>, conta
         this.WardrobeTabsMakeRect(new HDRColor(0.03, 0.02, 0.03, 1.0), 1.0).Reparent(holder);
         this.WardrobeTabsMakeButton(screen, holder, WardrobeTabsText(n"WUI-Header-ClearNew"), 0.0, 0.0, 175.0, 52.0);
         screen.m_wtClearNewHolder = holder;
+        // Item source (SourceButton()), left of the search box (480 wide, m_wtSearchRight from
+        // the right), centred on its 80 high row; labels are Equipment-EX's own, as in its popup,
+        // centred, smaller than the other buttons' (22).
+        if ArraySize(screen.m_wtButtons) != WardrobeTabsConfig.SourceButton(0) {
+            ModLog(n"WardrobeTabs", "Item-source buttons at index " + ToString(ArraySize(screen.m_wtButtons)) + ", expected " + ToString(WardrobeTabsConfig.SourceButton(0)));
+        }
+        let widths: array<Float> = [195.0, 225.0, 140.0];
+        let sourceX: Float = width - screen.m_wtSearchRight - 480.0 - 12.0 - 195.0 - 225.0 - 140.0 - 16.0;
+        let sourceIndex: Int32 = 0;
+        while sourceIndex < 3 {
+            let sourceLabel: String = GetLocalizedText("UI-EquipmentEx-WardrobeItemSource-" + ToString(WardrobeTabsConfig.SourceOf(sourceIndex)));
+            let source: ref<inkCanvas> = this.WardrobeTabsMakeButton(screen, screen.m_wtHeader, sourceLabel, sourceX, 27.0, widths[sourceIndex], 62.0);
+            let sourceText: wref<inkText> = screen.m_wtButtonTexts[ArraySize(screen.m_wtButtonTexts) - 1];
+            sourceText.SetFitToContent(false);
+            sourceText.SetFontSize(22);
+            sourceText.SetSize(widths[sourceIndex] - 16.0, 32.0);
+            sourceText.SetHorizontalAlignment(textHorizontalAlignment.Center);
+            sourceText.SetVerticalAlignment(textVerticalAlignment.Center);
+            sourceText.SetOverflowPolicy(textOverflowPolicy.DotsEnd);
+            ArrayPush(screen.m_wtClothingOnly, source);
+            sourceX += widths[sourceIndex] + 8.0;
+            sourceIndex += 1;
+        }
     }
 }
 
@@ -1798,7 +1847,7 @@ private func WardrobeTabsBuildSearchClear(screen: ref<WardrobeScreenController>)
     clear.SetAnchorPoint(1.0, 0.0);
     clear.SetSize(56.0, 56.0);
     // Inside the box (80 high, 18 from the top, 110 from the right).
-    clear.SetMargin(new inkMargin(0.0, 30.0, 124.0, 0.0));
+    clear.SetMargin(new inkMargin(0.0, 30.0, screen.m_wtSearchRight + 14.0, 0.0));
     clear.SetInteractive(true);
     clear.SetVisible(false);
     clear.RegisterToCallback(n"OnPress", this, n"OnWardrobePress");
@@ -2214,7 +2263,7 @@ private func WardrobeTabsBuildOutfits(screen: ref<WardrobeScreenController>) -> 
         let root: ref<inkWidget> = search.GetRootWidget();
         root.SetAnchor(inkEAnchor.TopRight);
         root.SetAnchorPoint(1.0, 0.0);
-        root.SetMargin(new inkMargin(0.0, 18.0, 110.0, 0.0));
+        root.SetMargin(new inkMargin(0.0, 18.0, screen.m_wtSearchRight, 0.0));
         ArrayPush(screen.m_wtOutfitsOnly, root);
         screen.m_wtOutfitSearch = search;
     }
@@ -3652,6 +3701,12 @@ private func WardrobeTabsRedrawButtons(screen: ref<WardrobeScreenController>, se
         screen.m_wtButtonTexts[sort].SetText(WardrobeTabsTextF(n"WUI-Outfits-Sort", [this.WardrobeTabsSortName(screen.m_outfitSystem.m_wtOutfitSort)]));
         this.WardrobeTabsStyleButton(screen, sort, false);
     }
+    // Item source: the one Equipment-EX uses now is lit.
+    let sourceIndex: Int32 = 0;
+    while sourceIndex < 3 && WardrobeTabsConfig.SourceButton(sourceIndex) < buttons {
+        this.WardrobeTabsStyleButton(screen, WardrobeTabsConfig.SourceButton(sourceIndex), Equals(view.GetItemSource(), WardrobeTabsConfig.SourceOf(sourceIndex)));
+        sourceIndex += 1;
+    }
     let newOnly: Int32 = WardrobeTabsConfig.NewOnlyButton();
     if newOnly < buttons {
         this.WardrobeTabsStyleButton(screen, newOnly, screen.m_wtNewOnly);
@@ -4432,7 +4487,16 @@ protected cb func OnWardrobeButtonClick(evt: ref<inkPointerEvent>) -> Bool {
         this.WardrobeTabsToggleNewOnly(screen);
     } else if button == WardrobeTabsConfig.ClearNewButton() {
         this.WardrobeTabsClearAllNew(screen);
-    } else if button >= WardrobeTabsConfig.ColumnButton(WardrobeTabsConfig.MinColumns()) {
+    } else if button >= WardrobeTabsConfig.SourceButton(0) && button <= WardrobeTabsConfig.SourceButton(2) {
+        // What the ITEM SOURCE popup's Confirm does: Equipment-EX refills the grid on its
+        // ItemSourceUpdated event and the watcher sees the new items.
+        let source: WardrobeItemSource = WardrobeTabsConfig.SourceOf(button - WardrobeTabsConfig.SourceButton(0));
+        if NotEquals(view.GetItemSource(), source) {
+            WardrobeTabsDebug("Item source: " + ToString(source));
+            view.SetItemSource(source);
+        }
+        this.WardrobeTabsRedraw(screen);
+    } else if button >=WardrobeTabsConfig.ColumnButton(WardrobeTabsConfig.MinColumns()) {
         let columns: Int32 = WardrobeTabsConfig.MinColumns() + button - WardrobeTabsConfig.ColumnButton(WardrobeTabsConfig.MinColumns());
         if columns <= WardrobeTabsConfig.MaxColumns() && columns != WardrobeTabsColumns() {
             this.WardrobeTabsSetColumns(screen, columns);
