@@ -11,6 +11,8 @@ A redesign of the Equipment-EX wardrobe screen for Cyberpunk 2077.
   your game.
 - **Search**: filters as you type. The X clears it. While searching, each area tab shows how
   many items match.
+- **Item source**: WARDROBE STORE, INVENTORY + STASH and INVENTORY, left of the search box,
+  pick where the items come from in one click (Equipment-EX's ITEM SOURCE setting).
 - **Hover to try on**: rest the cursor on a card for a moment and V wears it in the preview.
   Move away and the real look comes back. Click to equip.
 - **Camera follows the area**: HEAD, BODY, ARMS, LEGS and FEET each frame that part of V.
