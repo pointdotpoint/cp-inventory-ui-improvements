@@ -4496,7 +4496,7 @@ protected cb func OnWardrobeButtonClick(evt: ref<inkPointerEvent>) -> Bool {
             view.SetItemSource(source);
         }
         this.WardrobeTabsRedraw(screen);
-    } else if button >=WardrobeTabsConfig.ColumnButton(WardrobeTabsConfig.MinColumns()) {
+    } else if button >= WardrobeTabsConfig.ColumnButton(WardrobeTabsConfig.MinColumns()) {
         let columns: Int32 = WardrobeTabsConfig.MinColumns() + button - WardrobeTabsConfig.ColumnButton(WardrobeTabsConfig.MinColumns());
         if columns <= WardrobeTabsConfig.MaxColumns() && columns != WardrobeTabsColumns() {
             this.WardrobeTabsSetColumns(screen, columns);
