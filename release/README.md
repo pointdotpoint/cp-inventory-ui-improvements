@@ -30,7 +30,7 @@ A redesign of the Equipment-EX wardrobe screen for Cyberpunk 2077.
 
 ## Requirements
 
-- Cyberpunk 2077 2.5
+- Cyberpunk 2077 2.5 or 2.51
 - [redscript](https://www.nexusmods.com/cyberpunk2077/mods/1511)
 - [RED4ext](https://www.nexusmods.com/cyberpunk2077/mods/2380)
 - [Codeware](https://www.nexusmods.com/cyberpunk2077/mods/7780)
@@ -45,7 +45,8 @@ Works with [WEAVE](https://www.nexusmods.com/cyberpunk2077/mods/28273) too, whic
 Equipment-EX's scripts with a faster version (see its page for what it needs). Recommended if
 you own thousands of clothing items. If you use WEAVE, don't install an Equipment-EX update
 over it: the update replaces WEAVE's copy of Equipment-EX's script, and the game then reports a
-script error for WEAVE and this mod and turns off all script mods.
+script error for WEAVE and this mod and turns off all script mods. WEAVE 1.7 and later need
+version 1.0.9 or later of this mod.
 
 Works with [HUD Painter](https://www.nexusmods.com/cyberpunk2077/mods/14935): the wardrobe takes
 the colours of your HUD Painter preset, like the rest of the game's interface. Without it the
