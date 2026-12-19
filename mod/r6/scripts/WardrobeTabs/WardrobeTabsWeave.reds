@@ -88,17 +88,103 @@ public func WardrobeTabsMarkBuilt(item: ref<InventoryGridItemData>, data: Invent
 @if(!ModuleExists("WEAVE"))
 public func WardrobeTabsMarkBuilt(item: ref<InventoryGridItemData>, data: InventoryItemData, slotID: TweakDBID, player: ref<GameObject>, name: String) -> Void {}
 
-// WEAVE's copy of the worn item shown first in its slot (its showEquippedItemsAtFront
-// setting, inserted at index 0): the mod marks the worn item itself, so the copy is dropped.
+// WEAVE up to 1.6 puts a copy of the worn item first in its slot (its "Pin Equipped Items to the
+// Front" setting). The mod marks the worn item itself, so the copy is dropped. A copy has the
+// same ItemID as the original further down; WEAVE's own mark (m_isEquippedDisplayCopy) is not
+// read, since 1.5 and 1.7 lack that field and a missing field stops every script mod from
+// compiling.
 @if(ModuleExists("WEAVE"))
 public func WardrobeTabsDropDisplayCopies(slot: ref<InventoryGridSlotData>) -> Void {
-    while ArraySize(slot.Children) > 0 && slot.Children[0].m_isEquippedDisplayCopy {
+    while WardrobeTabsFirstIsCopy(slot) {
         ArrayErase(slot.Children, 0);
     }
 }
 
 @if(!ModuleExists("WEAVE"))
 public func WardrobeTabsDropDisplayCopies(slot: ref<InventoryGridSlotData>) -> Void {}
+
+@if(ModuleExists("WEAVE"))
+public func WardrobeTabsFirstIsCopy(slot: ref<InventoryGridSlotData>) -> Bool {
+    if ArraySize(slot.Children) < 2 || !slot.Children[0].m_isEquipped {
+        return false;
+    }
+    let index: Int32 = 1;
+    while index < ArraySize(slot.Children) {
+        if slot.Children[index].m_cachedItemID == slot.Children[0].m_cachedItemID {
+            return true;
+        }
+        index += 1;
+    }
+    return false;
+}
+
+// WEAVE 1.7 shows one row per worn record: its filter hides a second owned copy of a worn item
+// (m_duplicateEquipped). Those are marked here so the mod's counts leave them out too. Only
+// items that repeat a worn record are looked up, by the field's name, which older WEAVEs lack.
+@if(ModuleExists("WEAVE"))
+public func WardrobeTabsMarkHidden(slot: ref<InventoryGridSlotData>) -> Void {
+    slot.m_wtHiddenCount = 0;
+    let worn: array<TweakDBID>;
+    for child in slot.Children {
+        child.m_wtHidden = false;
+        if child.m_isEquipped {
+            let record: TweakDBID = ItemID.GetTDBID(child.m_cachedItemID);
+            if !ArrayContains(worn, record) {
+                ArrayPush(worn, record);
+            } else if WardrobeTabsIsDuplicate(child) {
+                child.m_wtHidden = true;
+                slot.m_wtHiddenCount += 1;
+            }
+        }
+    }
+}
+
+@if(!ModuleExists("WEAVE"))
+public func WardrobeTabsMarkHidden(slot: ref<InventoryGridSlotData>) -> Void {}
+
+// The game registers script fields without their m_ prefix, so that is the name to look up; the
+// written name is tried too.
+@if(ModuleExists("WEAVE"))
+public func WardrobeTabsIsDuplicate(item: ref<InventoryGridItemData>) -> Bool {
+    let type: ref<ReflectionClass> = Reflection.GetClassOf(ToVariant(item));
+    if !IsDefined(type) {
+        return false;
+    }
+    let prop: ref<ReflectionProp> = type.GetProperty(n"duplicateEquipped");
+    if !IsDefined(prop) {
+        prop = type.GetProperty(n"m_duplicateEquipped");
+    }
+    if !IsDefined(prop) {
+        return false;
+    }
+    let value: Variant = prop.GetValue(ToVariant(item));
+    return FromVariant<Bool>(value);
+}
+
+// After an equip WEAVE updates its items' worn and duplicate marks from the slots it finds in
+// the grid's source (RefreshEquippedStates). The mod leaves only the shown items there, so the
+// marks stayed as they were at the last full refill, and WEAVE's filters hid or kept the wrong
+// items. (1.6 refilled the grid on every equip, 1.7 no longer does.) WEAVE's own refresh is run
+// on a stand-in source with the mod's slots; the grid's view stays bound to the real one.
+@if(ModuleExists("WEAVE"))
+public func WardrobeTabsRefreshEquipped(screen: ref<WardrobeScreenController>) -> Void {
+    let slots: array<ref<IScriptable>>;
+    for slot in screen.m_wtSlots {
+        ArrayPush(slots, slot);
+    }
+    let shown: ref<ScriptableDataSource> = screen.m_inventoryGridDataSource;
+    let standIn: ref<ScriptableDataSource> = new ScriptableDataSource();
+    standIn.Reset(slots);
+    screen.m_inventoryGridDataSource = standIn;
+    screen.RefreshEquippedStates();
+    screen.m_inventoryGridDataSource = shown;
+    for slot in screen.m_wtSlots {
+        WardrobeTabsMarkHidden(slot);
+    }
+}
+
+@if(!ModuleExists("WEAVE"))
+public func WardrobeTabsRefreshEquipped(screen: ref<WardrobeScreenController>) -> Void {}
 
 // WEAVE's InventoryGridDataView.UpdateView skips its filter pass unless one of its own
 // filters changed, so after the mod refills the grid the new items would keep stale

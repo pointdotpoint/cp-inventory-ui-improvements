@@ -577,6 +577,10 @@ public let m_wtWornIcons: array<String>;
 @addField(WardrobeScreenController)
 public let m_wtWornRecords: array<TweakDBID>;
 
+// Used slots whose item the game had not attached yet when the worn items were last read.
+@addField(WardrobeScreenController)
+public let m_wtWornPending: array<TweakDBID>;
+
 // What the column shows, one entry per worn slot; the grid is refilled only when it changes.
 @addField(WardrobeScreenController)
 public let m_wtWornSig: String;
@@ -615,6 +619,14 @@ public let m_wtSearchName: String;
 // A worn item this mod added to its slot's list (WardrobeTabsAddWorn), not Equipment-EX's.
 @addField(InventoryGridItemData)
 public let m_wtAdded: Bool;
+
+// Hidden by WEAVE as a second copy of a worn item (WardrobeTabsMarkHidden), and how many a
+// slot has. Always false and 0 without WEAVE.
+@addField(InventoryGridItemData)
+public let m_wtHidden: Bool;
+
+@addField(InventoryGridSlotData)
+public let m_wtHiddenCount: Int32;
 
 @addField(InventoryGridItemData)
 public let m_wtSearchReady: Bool;
@@ -1323,6 +1335,7 @@ protected cb func OnUninitialize() -> Bool {
         ArrayClear(screen.m_wtWornNames);
         ArrayClear(screen.m_wtWornIcons);
         ArrayClear(screen.m_wtWornRecords);
+        ArrayClear(screen.m_wtWornPending);
         ArrayClear(screen.m_wtClothingOnly);
         ArrayClear(screen.m_wtGroupHeads);
         ArrayClear(screen.m_wtTiles);
@@ -2992,6 +3005,7 @@ private func WardrobeTabsCapture(screen: ref<WardrobeScreenController>) -> Void 
                 }
                 at -= 1;
             }
+            WardrobeTabsMarkHidden(slot);
             ArrayPush(screen.m_wtSlots, slot);
         }
     }
@@ -3077,9 +3091,17 @@ private func WardrobeTabsUpdateWorn(screen: ref<WardrobeScreenController>) -> Bo
     let used: array<TweakDBID> = screen.m_outfitSystem.GetUsedSlots();
     let candidates: array<InventoryItemData>;
     let gathered: Bool = false;
+    ArrayClear(screen.m_wtWornPending);
     for slotID in used {
         let object: ref<ItemObject> = transactions.GetItemInSlot(player, slotID);
-        if IsDefined(object) {
+        if !IsDefined(object) {
+            // An outfit just put on attaches its items over the next frames: looked at again then
+            // (WardrobeTabsWornChanged), or an item missing from the lists would never show.
+            let row: Int32 = this.WardrobeTabsSlotIndex(screen, slotID);
+            if row >= 0 && !IsDefined(screen.m_wtWorn[row]) {
+                ArrayPush(screen.m_wtWornPending, slotID);
+            }
+        } else {
             let itemID: ItemID = object.GetItemID();
             let recordID: TweakDBID = ItemID.GetTDBID(itemID);
             if !ArrayContains(listed, recordID) {
@@ -3201,8 +3223,14 @@ private func WardrobeTabsWornChanged(screen: ref<WardrobeScreenController>) -> B
             return true;
         }
     }
-    // Unlisted items: the record in the slot changes when another item replaces it.
     let player: ref<GameObject> = this.GetPlayerControlledObject();
+    for pending in screen.m_wtWornPending {
+        let attached: ref<ItemObject> = GameInstance.GetTransactionSystem(player.GetGame()).GetItemInSlot(player, pending);
+        if IsDefined(attached) {
+            return true;
+        }
+    }
+    // Unlisted items: the record in the slot changes when another item replaces it.
     let index: Int32 = 0;
     while index < ArraySize(screen.m_wtWornRecords) {
         if TDBID.IsValid(screen.m_wtWornRecords[index]) {
@@ -3274,7 +3302,7 @@ private func WardrobeTabsPrepareSearchNames(screen: ref<WardrobeScreenController
 @addMethod(inkPreviewGameController)
 private func WardrobeTabsMatches(screen: ref<WardrobeScreenController>, item: ref<InventoryGridItemData>) -> Bool {
     // With WEAVE, Item is null until the card is first shown; the helpers read its cache.
-    if !IsDefined(item) {
+    if !IsDefined(item) || item.m_wtHidden {
         return false;
     }
     if screen.m_wtEquippedOnly && !WardrobeTabsItemEquipped(screen.m_outfitSystem, item) {
@@ -3314,7 +3342,7 @@ private func WardrobeTabsUpdateMatches(screen: ref<WardrobeScreenController>) ->
     for slot in screen.m_wtSlots {
         let count: Int32 = 0;
         if !filtering {
-            count = ArraySize(slot.Children);
+            count = ArraySize(slot.Children) - slot.m_wtHiddenCount;
         } else {
             for child in slot.Children {
                 if this.WardrobeTabsMatches(screen, child) {
@@ -3344,7 +3372,7 @@ private func WardrobeTabsApply(screen: ref<WardrobeScreenController>, resetScrol
         slot.IsCollapsed = false;
         let filtering: Bool = this.WardrobeTabsFiltering(screen);
         for child in slot.Children {
-            if !filtering || this.WardrobeTabsMatches(screen, child) {
+            if filtering ? this.WardrobeTabsMatches(screen, child) : !child.m_wtHidden {
                 ArrayPush(kept, child);
             }
         }
@@ -3560,7 +3588,7 @@ private func WardrobeTabsRedrawHeader(screen: ref<WardrobeScreenController>, sel
     }
     let slot: ref<InventoryGridSlotData> = screen.m_wtSlots[selected];
     screen.m_wtTitle.SetText(slot.ItemData.CategoryName);
-    let total: Int32 = ArraySize(slot.Children);
+    let total: Int32 = ArraySize(slot.Children) - slot.m_wtHiddenCount;
     let text: String = WardrobeTabsCount("WUI-Count-Items", total);
     if this.WardrobeTabsFiltering(screen) {
         text += "  |  " + WardrobeTabsTextF(n"WUI-Count-Match", [ToString(screen.m_wtMatches[selected])]);
@@ -3738,7 +3766,7 @@ private func WardrobeTabsRedrawButtons(screen: ref<WardrobeScreenController>, se
             screen.m_wtButtonNews[button].SetVisible(index < ArraySize(screen.m_wtSlotNew) && screen.m_wtSlotNew[index]);
             let slot: ref<InventoryGridSlotData> = screen.m_wtSlots[index];
             screen.m_wtButtonTexts[button].SetText(slot.ItemData.CategoryName);
-            screen.m_wtButtonCounts[button].SetText(filtering ? ToString(screen.m_wtMatches[index]) : ToString(ArraySize(slot.Children)));
+            screen.m_wtButtonCounts[button].SetText(filtering ? ToString(screen.m_wtMatches[index]) : ToString(ArraySize(slot.Children) - slot.m_wtHiddenCount));
             this.WardrobeTabsStyleButton(screen, button, index == selected);
             screen.m_wtButtonWorn[button] = index != selected && this.WardrobeTabsIsWorn(screen, index);
             this.WardrobeTabsTintWorn(screen, button);
@@ -4254,7 +4282,8 @@ protected cb func OnWardrobeTabsWatch(proxy: ref<inkAnimProxy>) -> Bool {
                 this.WardrobeTabsClearNew(screen, WardrobeTabsItemID(worn));
             }
         }
-        if screen.m_wtEquippedOnly {
+        WardrobeTabsRefreshEquipped(screen);
+        if this.WardrobeTabsFiltering(screen) {
             this.WardrobeTabsUpdateMatches(screen);
         }
         this.WardrobeTabsApply(screen, false);
