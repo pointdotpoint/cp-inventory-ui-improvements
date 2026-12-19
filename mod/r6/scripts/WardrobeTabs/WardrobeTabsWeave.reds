@@ -164,8 +164,9 @@ public func WardrobeTabsIsDuplicate(item: ref<InventoryGridItemData>) -> Bool {
 // After an equip WEAVE updates its items' worn and duplicate marks from the slots it finds in
 // the grid's source (RefreshEquippedStates). The mod leaves only the shown items there, so the
 // marks stayed as they were at the last full refill, and WEAVE's filters hid or kept the wrong
-// items. (1.6 refilled the grid on every equip, 1.7 no longer does.) WEAVE's own refresh is run
-// on a stand-in source with the mod's slots; the grid's view stays bound to the real one.
+// items. A single equip never refilled the grid; putting on a saved outfit did up to 1.6, and
+// in 1.7 does so only when items change slots. WEAVE's own refresh is run on a stand-in source
+// with the mod's slots; the grid's view stays bound to the real one.
 @if(ModuleExists("WEAVE"))
 public func WardrobeTabsRefreshEquipped(screen: ref<WardrobeScreenController>) -> Void {
     let slots: array<ref<IScriptable>>;

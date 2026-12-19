@@ -567,7 +567,7 @@ public let m_wtSlots: array<ref<InventoryGridSlotData>>;
 public let m_wtWorn: array<ref<InventoryGridItemData>>;
 
 // Per slot: a worn item that is not in any of the grid's lists (Equipment-EX lists only the
-// selected item source), read from the item attached to the player's slot instead.
+// selected item source) nor among the owned ones, read from the worn item's record instead.
 @addField(WardrobeScreenController)
 public let m_wtWornNames: array<String>;
 
@@ -577,19 +577,16 @@ public let m_wtWornIcons: array<String>;
 @addField(WardrobeScreenController)
 public let m_wtWornRecords: array<TweakDBID>;
 
-// Used slots whose item the game had not attached yet when the worn items were last read.
-@addField(WardrobeScreenController)
-public let m_wtWornPending: array<TweakDBID>;
-
-// What the column shows, one entry per worn slot; the grid is refilled only when it changes.
+// What the column shows, one entry per worn slot; for the log.
 @addField(WardrobeScreenController)
 public let m_wtWornSig: String;
 
 @addField(WardrobeScreenController)
 public let m_wtMatches: array<Int32>;
 
+// The worn items when the column was last worked out, as Equipment-EX lists them.
 @addField(WardrobeScreenController)
-public let m_wtUsedSlots: Int32;
+public let m_wtWornIDs: array<ItemID>;
 
 @addField(WardrobeScreenController)
 public let m_wtQuery: String;
@@ -1335,7 +1332,6 @@ protected cb func OnUninitialize() -> Bool {
         ArrayClear(screen.m_wtWornNames);
         ArrayClear(screen.m_wtWornIcons);
         ArrayClear(screen.m_wtWornRecords);
-        ArrayClear(screen.m_wtWornPending);
         ArrayClear(screen.m_wtClothingOnly);
         ArrayClear(screen.m_wtGroupHeads);
         ArrayClear(screen.m_wtTiles);
@@ -2998,13 +2994,7 @@ private func WardrobeTabsCapture(screen: ref<WardrobeScreenController>) -> Void 
             }
             // Equipment-EX 1.3 reuses its slots across openings: worn entries this mod added
             // before go, and WardrobeTabsUpdateWorn adds whatever is worn now.
-            let at: Int32 = ArraySize(slot.Children) - 1;
-            while at >= 0 {
-                if slot.Children[at].m_wtAdded {
-                    ArrayErase(slot.Children, at);
-                }
-                at -= 1;
-            }
+            WardrobeTabsEraseAdded(slot, null);
             WardrobeTabsMarkHidden(slot);
             ArrayPush(screen.m_wtSlots, slot);
         }
@@ -3059,9 +3049,37 @@ private func WardrobeTabsDefaultSlot(screen: ref<WardrobeScreenController>) -> T
     return ArraySize(screen.m_wtSlots) > 0 ? screen.m_wtSlots[0].ItemData.SlotID : TDBID.None();
 }
 
+// Removes the worn entries this mod added to a slot's list: all of them, or with `outfits` only
+// those no longer worn. Returns whether any went.
+public func WardrobeTabsEraseAdded(slot: ref<InventoryGridSlotData>, outfits: ref<OutfitSystem>) -> Bool {
+    let erased: Bool = false;
+    let at: Int32 = ArraySize(slot.Children) - 1;
+    while at >= 0 {
+        if slot.Children[at].m_wtAdded && (!IsDefined(outfits) || !outfits.IsEquipped(WardrobeTabsItemID(slot.Children[at]))) {
+            ArrayErase(slot.Children, at);
+            erased = true;
+        }
+        at -= 1;
+    }
+    return erased;
+}
+
+// Equipment-EX's own record of what is worn where, set at once on an equip or an outfit load;
+// the items themselves are attached to the player over the next frames. Empty with no outfit on.
+public func WardrobeTabsParts(outfits: ref<OutfitSystem>) -> array<ref<OutfitPart>> {
+    let none: array<ref<OutfitPart>>;
+    return outfits.m_state.IsActive() ? outfits.m_state.GetParts() : none;
+}
+
 @addMethod(inkPreviewGameController)
-private func WardrobeTabsUpdateWorn(screen: ref<WardrobeScreenController>) -> Bool {
+private func WardrobeTabsUpdateWorn(screen: ref<WardrobeScreenController>) -> Void {
     let count: Int32 = ArraySize(screen.m_wtSlots);
+    // The PACK list's counts include the entries added here.
+    for slot in screen.m_wtSlots {
+        if WardrobeTabsEraseAdded(slot, screen.m_outfitSystem) {
+            screen.m_wtPackCounted = false;
+        }
+    }
     ArrayClear(screen.m_wtWorn);
     ArrayClear(screen.m_wtWornNames);
     ArrayClear(screen.m_wtWornIcons);
@@ -3085,63 +3103,48 @@ private func WardrobeTabsUpdateWorn(screen: ref<WardrobeScreenController>) -> Bo
         index += 1;
     }
     // Equipment-EX lists only the selected item source, so a worn item can be missing from
-    // every list. Its slot still holds the (preview) item, which has the same record.
-    let player: ref<GameObject> = this.GetPlayerControlledObject();
-    let transactions: ref<TransactionSystem> = GameInstance.GetTransactionSystem(player.GetGame());
-    let used: array<TweakDBID> = screen.m_outfitSystem.GetUsedSlots();
-    let candidates: array<InventoryItemData>;
+    // every list. Added to its slot's list, it shows in the grid as worn and passes EQUIPPED
+    // like a listed one.
+    let parts: array<ref<OutfitPart>> = WardrobeTabsParts(screen.m_outfitSystem);
+    let held: array<wref<gameItemData>>;
     let gathered: Bool = false;
-    ArrayClear(screen.m_wtWornPending);
-    for slotID in used {
-        let object: ref<ItemObject> = transactions.GetItemInSlot(player, slotID);
-        if !IsDefined(object) {
-            // An outfit just put on attaches its items over the next frames: looked at again then
-            // (WardrobeTabsWornChanged), or an item missing from the lists would never show.
-            let row: Int32 = this.WardrobeTabsSlotIndex(screen, slotID);
-            if row >= 0 && !IsDefined(screen.m_wtWorn[row]) {
-                ArrayPush(screen.m_wtWornPending, slotID);
+    for part in parts {
+        let itemID: ItemID = part.GetItemID();
+        let recordID: TweakDBID = ItemID.GetTDBID(itemID);
+        let record: ref<Item_Record> = TweakDBInterface.GetItemRecord(recordID);
+        if IsDefined(record) && !ArrayContains(listed, recordID) {
+            let at: Int32 = this.WardrobeTabsSlotIndex(screen, part.GetSlotID());
+            let added: ref<InventoryGridItemData>;
+            if at >= 0 && !IsDefined(screen.m_wtWorn[at]) {
+                if !gathered {
+                    gathered = true;
+                    held = this.WardrobeTabsHeldItems(screen);
+                }
+                added = this.WardrobeTabsAddWorn(screen, screen.m_wtSlots[at], recordID, held);
             }
-        } else {
-            let itemID: ItemID = object.GetItemID();
-            let recordID: TweakDBID = ItemID.GetTDBID(itemID);
-            if !ArrayContains(listed, recordID) {
-                let at: Int32 = this.WardrobeTabsSlotIndex(screen, slotID);
-                // The real item is in the inventory, the stash or the wardrobe store under
-                // another source; added to its slot's list, it shows in the grid as worn and
-                // passes EQUIPPED like a listed one.
-                let added: ref<InventoryGridItemData>;
-                if at >= 0 && !IsDefined(screen.m_wtWorn[at]) {
-                    if !gathered {
-                        gathered = true;
-                        screen.m_inventoryHelper.GetPlayerItems(candidates);
-                        if IsDefined(screen.m_inventoryHelper.GetStash()) {
-                            screen.m_inventoryHelper.GetStashItems(candidates);
-                        }
-                        screen.m_inventoryHelper.GetWardrobeItems(candidates);
-                    }
-                    added = this.WardrobeTabsAddWorn(screen, screen.m_wtSlots[at], recordID, candidates);
+            if IsDefined(added) {
+                screen.m_wtWorn[at] = added;
+                screen.m_wtPackCounted = false;
+                ArrayPush(listed, recordID);
+                WardrobeTabsDebug(screen.m_wtSlots[at].ItemData.CategoryName + ": worn item added to the item list: " + WardrobeTabsConfig.ItemName(added));
+            } else if at < 0 || IsDefined(screen.m_wtWorn[at]) {
+                ModLog(n"WardrobeTabs", "Worn item without a slot row: " + TDBID.ToStringDEBUG(recordID) + " in " + TDBID.ToStringDEBUG(part.GetSlotID()));
+            } else {
+                let name: String = screen.m_outfitSystem.GetItemName(itemID);
+                if StrLen(name) == 0 {
+                    name = NameToString(record.DisplayName());
                 }
-                if IsDefined(added) {
-                    screen.m_wtWorn[at] = added;
-                    ArrayPush(listed, recordID);
-                    WardrobeTabsDebug(screen.m_wtSlots[at].ItemData.CategoryName + ": worn item added to the item list: " + WardrobeTabsConfig.ItemName(added));
-                } else if at < 0 || IsDefined(screen.m_wtWorn[at]) {
-                    ModLog(n"WardrobeTabs", "Worn item without a slot row: " + TDBID.ToStringDEBUG(recordID) + " in " + TDBID.ToStringDEBUG(slotID));
-                } else {
-                    let record: ref<Item_Record> = TweakDBInterface.GetItemRecord(recordID);
-                    let name: String = screen.m_outfitSystem.GetItemName(itemID);
-                    if StrLen(name) == 0 && IsDefined(record) {
-                        name = NameToString(record.DisplayName());
-                    }
-                    screen.m_wtWornNames[at] = WardrobeTabsConfig.CleanName(name);
-                    screen.m_wtWornIcons[at] = IsDefined(record) ? UIInventoryItemsManager.ResolveItemIconName(recordID, record, false) : "";
-                    screen.m_wtWornRecords[at] = recordID;
-                }
+                screen.m_wtWornNames[at] = WardrobeTabsConfig.CleanName(name);
+                screen.m_wtWornIcons[at] = UIInventoryItemsManager.ResolveItemIconName(recordID, record, false);
+                screen.m_wtWornRecords[at] = recordID;
             }
         }
     }
-    screen.m_wtUsedSlots = ArraySize(used);
-    // Signature of what the column shows; logged and reported only when it changes.
+    ArrayClear(screen.m_wtWornIDs);
+    for part in parts {
+        ArrayPush(screen.m_wtWornIDs, part.GetItemID());
+    }
+    // What the column shows, logged only when it changes.
     let sig: String = "";
     let log: String = "";
     index = 0;
@@ -3154,14 +3157,54 @@ private func WardrobeTabsUpdateWorn(screen: ref<WardrobeScreenController>) -> Bo
         }
         index += 1;
     }
-    if Equals(sig, screen.m_wtWornSig) {
-        return false;
+    if NotEquals(sig, screen.m_wtWornSig) {
+        screen.m_wtWornSig = sig;
+        if StrLen(log) > 0 {
+            WardrobeTabsDebug("Worn items not in the item lists, shown from their slots: " + log);
+        }
     }
-    screen.m_wtWornSig = sig;
-    if StrLen(log) > 0 {
-        WardrobeTabsDebug("Worn items not in the item lists, shown from their slots: " + log);
+}
+
+// Everything the player carries and has in the stash.
+@addMethod(inkPreviewGameController)
+private func WardrobeTabsHeldItems(screen: ref<WardrobeScreenController>) -> array<wref<gameItemData>> {
+    let transactions: ref<TransactionSystem> = GameInstance.GetTransactionSystem(this.GetPlayerControlledObject().GetGame());
+    let held: array<wref<gameItemData>>;
+    let stored: array<wref<gameItemData>>;
+    transactions.GetItemList(this.GetPlayerControlledObject(), held);
+    let stash: wref<Stash> = screen.m_inventoryHelper.GetStash();
+    if IsDefined(stash) {
+        transactions.GetItemList(stash, stored);
     }
-    return true;
+    for data in stored {
+        ArrayPush(held, data);
+    }
+    return held;
+}
+
+// The data of an owned, worn item of this record: carried, in the stash or in the wardrobe
+// store. Only that one item's data is built; building the whole store's takes long with
+// thousands of items. The preview copies Equipment-EX puts on the player don't count.
+@addMethod(inkPreviewGameController)
+private func WardrobeTabsFindWorn(screen: ref<WardrobeScreenController>, recordID: TweakDBID, held: array<wref<gameItemData>>, out found: InventoryItemData) -> Bool {
+    let manager: ref<InventoryDataManagerV2> = screen.m_inventoryHelper.m_inventoryManager;
+    for data in held {
+        if IsDefined(data) {
+            let heldID: ItemID = data.GetID();
+            if ItemID.GetTDBID(heldID) == recordID && !ItemID.HasFlag(heldID, gameEItemIDFlag.Preview) && screen.m_outfitSystem.IsEquipped(heldID) {
+                found = manager.GetCachedInventoryItemData(data);
+                if ItemID.IsValid(found.ID) {
+                    return true;
+                }
+            }
+        }
+    }
+    let storedID: ItemID = GameInstance.GetWardrobeSystem(this.GetPlayerControlledObject().GetGame()).GetStoredItemID(recordID);
+    if ItemID.IsValid(storedID) && screen.m_outfitSystem.IsEquipped(storedID) {
+        found = manager.GetInventoryItemDataFromItemID(storedID);
+        return true;
+    }
+    return false;
 }
 
 // Equipment-EX 1.3's EQUIPPED filter reads InventoryGridItemData.IsEquipped, a field 1.2
@@ -3176,21 +3219,20 @@ public func WardrobeTabsSetEquippedField(item: ref<InventoryGridItemData>) -> Vo
 
 // Built as Equipment-EX's PopulateInventoryGrid builds its items.
 @addMethod(inkPreviewGameController)
-private func WardrobeTabsAddWorn(screen: ref<WardrobeScreenController>, slot: ref<InventoryGridSlotData>, recordID: TweakDBID, candidates: array<InventoryItemData>) -> ref<InventoryGridItemData> {
-    for data in candidates {
-        if ItemID.GetTDBID(data.ID) == recordID && screen.m_outfitSystem.IsEquipped(data.ID) {
-            let item: ref<InventoryGridItemData> = new InventoryGridItemData();
-            item.Item = UIInventoryItem.Make(screen.m_player, slot.ItemData.SlotID, data, screen.m_uiInventorySystem.GetInventoryItemsManager());
-            WardrobeTabsMarkBuilt(item, data, slot.ItemData.SlotID, screen.m_player, GetLocalizedText(item.Item.GetName()));
-            item.DisplayContextData = screen.m_itemDisplayContext;
-            item.Parent = slot;
-            item.m_wtAdded = true;
-            WardrobeTabsSetEquippedField(item);
-            ArrayInsert(slot.Children, 0, item);
-            return item;
-        }
+private func WardrobeTabsAddWorn(screen: ref<WardrobeScreenController>, slot: ref<InventoryGridSlotData>, recordID: TweakDBID, held: array<wref<gameItemData>>) -> ref<InventoryGridItemData> {
+    let data: InventoryItemData;
+    if !this.WardrobeTabsFindWorn(screen, recordID, held, data) {
+        return null;
     }
-    return null;
+    let item: ref<InventoryGridItemData> = new InventoryGridItemData();
+    item.Item = UIInventoryItem.Make(screen.m_player, slot.ItemData.SlotID, data, screen.m_uiInventorySystem.GetInventoryItemsManager());
+    WardrobeTabsMarkBuilt(item, data, slot.ItemData.SlotID, screen.m_player, GetLocalizedText(item.Item.GetName()));
+    item.DisplayContextData = screen.m_itemDisplayContext;
+    item.Parent = slot;
+    item.m_wtAdded = true;
+    WardrobeTabsSetEquippedField(item);
+    ArrayInsert(slot.Children, 0, item);
+    return item;
 }
 
 @addMethod(inkPreviewGameController)
@@ -3208,36 +3250,20 @@ private func WardrobeTabsWornIcon(screen: ref<WardrobeScreenController>, index: 
     return IsDefined(screen.m_wtWorn[index]) && IsDefined(screen.m_wtWorn[index].Item) ? screen.m_wtWorn[index].Item.GetIconPath() : screen.m_wtWornIcons[index];
 }
 
-// Cheap per-tick check: the number of used slots, and whether each remembered item is
-// still equipped. Swapping an item in a slot unequips the remembered one.
+// Cheap per-tick check: whether Equipment-EX's worn items are still the remembered ones.
 @addMethod(inkPreviewGameController)
 private func WardrobeTabsWornChanged(screen: ref<WardrobeScreenController>) -> Bool {
     // Stored in a local first: ArraySize(GetUsedSlots()) written inline gave 1 at runtime
-    // while the same call stored in a local gave 12, so the two never matched.
-    let used: array<TweakDBID> = screen.m_outfitSystem.GetUsedSlots();
-    if ArraySize(used) != screen.m_wtUsedSlots {
+    // while the same call stored in a local gave 12.
+    let parts: array<ref<OutfitPart>> = WardrobeTabsParts(screen.m_outfitSystem);
+    let count: Int32 = ArraySize(parts);
+    if count != ArraySize(screen.m_wtWornIDs) {
         return true;
     }
-    for worn in screen.m_wtWorn {
-        if IsDefined(worn) && !screen.m_outfitSystem.IsEquipped(WardrobeTabsItemID(worn)) {
-            return true;
-        }
-    }
-    let player: ref<GameObject> = this.GetPlayerControlledObject();
-    for pending in screen.m_wtWornPending {
-        let attached: ref<ItemObject> = GameInstance.GetTransactionSystem(player.GetGame()).GetItemInSlot(player, pending);
-        if IsDefined(attached) {
-            return true;
-        }
-    }
-    // Unlisted items: the record in the slot changes when another item replaces it.
     let index: Int32 = 0;
-    while index < ArraySize(screen.m_wtWornRecords) {
-        if TDBID.IsValid(screen.m_wtWornRecords[index]) {
-            let object: ref<ItemObject> = GameInstance.GetTransactionSystem(player.GetGame()).GetItemInSlot(player, screen.m_wtSlots[index].ItemData.SlotID);
-            if !IsDefined(object) || ItemID.GetTDBID(object.GetItemID()) != screen.m_wtWornRecords[index] {
-                return true;
-            }
+    while index < count {
+        if NotEquals(parts[index].GetItemID(), screen.m_wtWornIDs[index]) {
+            return true;
         }
         index += 1;
     }
@@ -4275,7 +4301,9 @@ protected cb func OnWardrobeTabsWatch(proxy: ref<inkAnimProxy>) -> Bool {
     }
 
     // Equipped items changed: the column, the WEARING tags and the cards' colours follow.
-    if this.WardrobeTabsWornChanged(screen) && this.WardrobeTabsUpdateWorn(screen) {
+    // Also when the new item has the old one's name: lists, marks and counts still differ.
+    if this.WardrobeTabsWornChanged(screen) {
+        this.WardrobeTabsUpdateWorn(screen);
         // Equipped items are no longer NEW; the refill below redraws their cards.
         for worn in screen.m_wtWorn {
             if IsDefined(worn) {
