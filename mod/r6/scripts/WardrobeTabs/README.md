@@ -71,7 +71,9 @@ The mod remembers the outfit the look came from (saved with the game). After a
 change the bar reads "TEST1 | EDITED | 2 CHANGES" (a change is a slot whose item
 is different, added or removed) with UPDATE (save the look over that outfit, no
 dialog) and REVERT (wear it as saved); its cell in the outfits view says EDITED.
-NO OUTFIT or deleting the outfit drops the link; wearing another outfit links it.
+NO OUTFIT or deleting the outfit drops the link; wearing or saving another outfit
+links it, also one with the same items. If several outfits have the worn items and
+none of them is linked, the bar lists them and there is no UPDATE.
 The bar covers the bottom of the grid; the grid gets as much extra scroll room.
 
 The outfits view has SAVE OUTFIT (Equipment-EX's own dialog), NO OUTFIT (lit
