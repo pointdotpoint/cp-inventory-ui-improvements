@@ -298,8 +298,9 @@ public persistent let m_wtFavourites: array<CName>;
 @addField(OutfitSystem)
 public persistent let m_wtLinked: CName;
 
-// False for a link saved by 1.0.8 or earlier, which went by the items alone and so could name
-// another outfit with the same items (WardrobeTabsUpdateLink).
+// Whether V picked the linked outfit by saving it or putting it on (WardrobeTabsLink). False for
+// a link found by its items alone, as every link from 1.0.8 or earlier was: another outfit with
+// the same items could be meant.
 @addField(OutfitSystem)
 public persistent let m_wtLinkSure: Bool;
 
@@ -978,9 +979,15 @@ public let m_wtOutfitWorn: String;
 @addField(WardrobeScreenController)
 public let m_wtLinkChanges: Int32;
 
-// Whether the link was checked against the look since the wardrobe opened.
+// The linked outfit's object at the last redraw. Another one under the same name (or none yet,
+// after opening) means the link has to be checked again: WEAVE's outfit sync replaces every
+// outfit with those of its file shortly after the wardrobe opens.
 @addField(WardrobeScreenController)
-public let m_wtLinkChecked: Bool;
+public let m_wtLinkSet: ref<OutfitSet>;
+
+// The first saved outfit at the last redraw, to notice such a replacement (WardrobeTabsFirstSet).
+@addField(WardrobeScreenController)
+public let m_wtFirstSet: ref<OutfitSet>;
 
 // The saved outfits and the first part of each as last seen (WardrobeTabsNoteSaves).
 @addField(WardrobeScreenController)
@@ -2693,7 +2700,7 @@ private func WardrobeTabsWatchOutfits(screen: ref<WardrobeScreenController>) -> 
     let saved: CName = this.WardrobeTabsNoteSaves(screen);
     let linked: Bool = !first && IsNameValid(saved) && WardrobeTabsOutfitWorn(screen.m_outfitSystem, saved);
     if linked {
-        WardrobeTabsLink(screen.m_outfitSystem, saved);
+        WardrobeTabsLink(screen, saved);
     }
     let sig: String = typed + "|";
     let worn: String = screen.m_outfitSystem.IsActive() ? "+" : "-";
@@ -2718,8 +2725,8 @@ private func WardrobeTabsWatchOutfits(screen: ref<WardrobeScreenController>) -> 
     }
 }
 
-// Remembers the saved outfits and gives the one saved since the last call (none if several
-// were: WEAVE's outfit sync replaces them all). Equipment-EX tells nobody about a save and its
+// Remembers the saved outfits and gives the one saved since the last call (none if they were
+// replaced by WEAVE's outfit sync: several are new then, or the only one is). Equipment-EX tells nobody about a save and its
 // classes can't be wrapped, but a save always gives the outfit new part objects, also when the
 // items stay the same.
 @addMethod(inkPreviewGameController)
@@ -2737,7 +2744,7 @@ private func WardrobeTabsNoteSaves(screen: ref<WardrobeScreenController>) -> CNa
         if known >= ArraySize(screen.m_wtSavedSets) || screen.m_wtSavedSets[known] != sets[index] {
             known = ArrayFindFirst(screen.m_wtSavedSets, sets[index]);
         }
-        if known < 0 || screen.m_wtSavedParts[known] != part {
+        if known < 0 ? ArraySize(sets) > ArraySize(screen.m_wtSavedSets) : screen.m_wtSavedParts[known] != part {
             saved = sets[index].GetName();
             count += 1;
         }
@@ -3915,23 +3922,32 @@ public func WardrobeTabsOutfitShownWorn(system: ref<OutfitSystem>, name: CName) 
         && (Equals(name, system.m_wtLinked) || !IsNameValid(system.m_wtLinked) || !WardrobeTabsOutfitWorn(system, system.m_wtLinked));
 }
 
-public func WardrobeTabsLink(system: ref<OutfitSystem>, name: CName) -> Void {
+// Links an outfit V just saved or put on.
+public func WardrobeTabsLink(screen: ref<WardrobeScreenController>, name: CName) -> Void {
+    let system: ref<OutfitSystem> = screen.m_outfitSystem;
     system.m_wtLinked = name;
     system.m_wtLinkSure = true;
+    screen.m_wtLinkSet = system.m_state.GetOutfit(name);
 }
 
-// Whether the link can be wrong. After opening the wardrobe: the look is another outfit, put on
-// by something else meanwhile. From 1.0.8 or earlier also: another outfit has the same items.
-public func WardrobeTabsLinkDoubtful(system: ref<OutfitSystem>, outfits: array<CName>) -> Bool {
+public func WardrobeTabsFirstSet(system: ref<OutfitSystem>) -> ref<OutfitSet> {
+    let sets: array<ref<OutfitSet>> = system.m_state.GetOutfits();
+    return ArraySize(sets) > 0 ? sets[0] : null;
+}
+
+// Whether the link can be wrong: the look is another outfit (put on by something else while the
+// wardrobe was closed, or the saved outfits were replaced), or V did not pick the linked one
+// and another outfit has the same items.
+public func WardrobeTabsLinkDoubtful(system: ref<OutfitSystem>) -> Bool {
     let linked: ref<OutfitSet> = system.m_state.GetOutfit(system.m_wtLinked);
     let linkedWorn: Bool = WardrobeTabsOutfitWorn(system, system.m_wtLinked);
-    for name in outfits {
-        if NotEquals(name, system.m_wtLinked) {
-            if !linkedWorn && WardrobeTabsOutfitWorn(system, name) {
+    let sets: array<ref<OutfitSet>> = system.m_state.GetOutfits();
+    for other in sets {
+        if other != linked {
+            if !linkedWorn && system.m_state.IsOutfit(other.GetHash()) {
                 return true;
             }
-            let other: ref<OutfitSet> = system.m_state.GetOutfit(name);
-            if !system.m_wtLinkSure && IsDefined(other) && IsDefined(linked) && other.GetHash() == linked.GetHash() {
+            if !system.m_wtLinkSure && IsDefined(linked) && other.GetHash() == linked.GetHash() {
                 return true;
             }
         }
@@ -3941,32 +3957,36 @@ public func WardrobeTabsLinkDoubtful(system: ref<OutfitSystem>, outfits: array<C
 
 // Keeps the linked outfit and counts the slots that differ from it. Saving an outfit or putting
 // one on links it (WardrobeTabsLink); NO OUTFIT or deleting the linked outfit clears the link.
-// While the wardrobe is open the link never moves to another outfit because the look happens to
-// match it: UPDATE would then overwrite an outfit V did not pick. Without a link, a look that is
-// exactly one saved outfit links that one; with several there is no telling, so there is no link
-// and no UPDATE until one of them is put on.
+// The link is checked after opening and whenever the saved outfits were replaced. Otherwise it
+// never moves to another outfit because the look happens to match it: UPDATE would then
+// overwrite an outfit V did not pick. Without a link, a look that is exactly one saved outfit
+// links that one; with several there is no telling, so there is no link and no UPDATE until one
+// of them is put on.
 @addMethod(inkPreviewGameController)
 private func WardrobeTabsUpdateLink(screen: ref<WardrobeScreenController>) -> Void {
     let system: ref<OutfitSystem> = screen.m_outfitSystem;
     screen.m_wtLinkChanges = -1;
+    screen.m_wtFirstSet = WardrobeTabsFirstSet(system);
     if !system.IsActive() {
         system.m_wtLinked = n"";
         return;
     }
-    let outfits: array<CName> = system.GetOutfits();
-    if IsNameValid(system.m_wtLinked) && (!ArrayContains(outfits, system.m_wtLinked)
-        || !screen.m_wtLinkChecked && WardrobeTabsLinkDoubtful(system, outfits)) {
-        system.m_wtLinked = n"";
+    if IsNameValid(system.m_wtLinked) {
+        let set: ref<OutfitSet> = system.m_state.GetOutfit(system.m_wtLinked);
+        if !IsDefined(set) || set != screen.m_wtLinkSet && WardrobeTabsLinkDoubtful(system) {
+            system.m_wtLinked = n"";
+        }
     }
-    screen.m_wtLinkChecked = true;
     if !IsNameValid(system.m_wtLinked) {
+        screen.m_wtLinkSet = null;
+        system.m_wtLinkSure = false;
         let matches: array<CName> = WardrobeTabsOutfitsWorn(system);
         if ArraySize(matches) != 1 {
             return;
         }
         system.m_wtLinked = matches[0];
     }
-    system.m_wtLinkSure = true;
+    screen.m_wtLinkSet = system.m_state.GetOutfit(system.m_wtLinked);
     if WardrobeTabsOutfitWorn(system, system.m_wtLinked) {
         return;
     }
@@ -4439,6 +4459,10 @@ protected cb func OnWardrobeTabsWatch(proxy: ref<inkAnimProxy>) -> Bool {
         }
         this.WardrobeTabsApply(screen, false);
     }
+    // The saved outfits were replaced: the bar may name another one now.
+    if screen.m_wtFirstSet != WardrobeTabsFirstSet(screen.m_outfitSystem) {
+        this.WardrobeTabsRedraw(screen);
+    }
     return true;
 }
 
@@ -4632,6 +4656,11 @@ protected cb func OnWardrobeButtonClick(evt: ref<inkPointerEvent>) -> Bool {
         }
         this.WardrobeTabsRefresh(screen);
     } else if button == WardrobeTabsConfig.UpdateButton() {
+        // Not over an outfit that was replaced since the bar was drawn: the bar is redrawn first.
+        if screen.m_wtFirstSet != WardrobeTabsFirstSet(screen.m_outfitSystem) {
+            this.WardrobeTabsRedraw(screen);
+            return true;
+        }
         let linked: CName = screen.m_outfitSystem.m_wtLinked;
         if screen.m_wtLinkChanges >= 0 && this.WardrobeTabsOutfitAccess(screen) {
             screen.m_outfitSystem.SaveOutfit(linked, true);
@@ -4647,6 +4676,7 @@ protected cb func OnWardrobeButtonClick(evt: ref<inkPointerEvent>) -> Bool {
     } else if button == WardrobeTabsConfig.SaveOutfitButton() {
         if this.WardrobeTabsOutfitAccess(screen) {
             WardrobeTabsDebug("Save outfit popup opened");
+            WardrobeTabsSuggestName(screen.m_outfitSystem);
             screen.m_outfitManager.ShowSaveOutfitPopup();
         }
     } else if button == WardrobeTabsConfig.NoOutfitButton() {
@@ -4794,7 +4824,7 @@ protected cb func OnWardrobeOutfitClick(evt: ref<inkPointerEvent>) -> Bool {
             if loaded {
                 WardrobeTabsDebug("Outfit " + NameToString(name) + " put on");
                 // Redrawn here: after an outfit with the same items no worn item changes.
-                WardrobeTabsLink(screen.m_outfitSystem, name);
+                WardrobeTabsLink(screen, name);
                 this.WardrobeTabsRedraw(screen);
             } else {
                 ModLog(n"WardrobeTabs", "Outfit " + NameToString(name) + " could not be put on");

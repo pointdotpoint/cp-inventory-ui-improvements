@@ -142,18 +142,35 @@ public func WardrobeTabsMarkHidden(slot: ref<InventoryGridSlotData>) -> Void {
 @if(!ModuleExists("WEAVE"))
 public func WardrobeTabsMarkHidden(slot: ref<InventoryGridSlotData>) -> Void {}
 
-// The game registers script fields without their m_ prefix, so that is the name to look up; the
-// written name is tried too.
+// A field only some versions of Equipment-EX or WEAVE have. The game registers script fields
+// without their m_ prefix, so that is the name to look up; the written name is tried too.
+// GetClassOf gives the declared type of what it gets, so callers pass it their own typed object.
+public func WardrobeTabsProp(type: ref<ReflectionClass>, name: CName, written: CName) -> ref<ReflectionProp> {
+    if !IsDefined(type) {
+        return null;
+    }
+    let prop: ref<ReflectionProp> = type.GetProperty(name);
+    return IsDefined(prop) ? prop : type.GetProperty(written);
+}
+
+// Equipment-EX 1.3 and WEAVE 1.6 and later fill the save popup with the outfit last used (older
+// ones leave it empty), which they find by the items. After a change to a copy that could be the
+// original's name, and confirming it overwrites that one: the linked outfit's name goes there.
+// WEAVE looks it up again while the look is unchanged, so then it can still be another outfit
+// with the same items.
+public func WardrobeTabsSuggestName(system: ref<OutfitSystem>) -> Void {
+    if !IsNameValid(system.m_wtLinked) {
+        return;
+    }
+    let prop: ref<ReflectionProp> = WardrobeTabsProp(Reflection.GetClassOf(ToVariant(system)), n"lastUsedOutfit", n"m_lastUsedOutfit");
+    if IsDefined(prop) {
+        prop.SetValue(ToVariant(system), ToVariant(system.m_wtLinked));
+    }
+}
+
 @if(ModuleExists("WEAVE"))
 public func WardrobeTabsIsDuplicate(item: ref<InventoryGridItemData>) -> Bool {
-    let type: ref<ReflectionClass> = Reflection.GetClassOf(ToVariant(item));
-    if !IsDefined(type) {
-        return false;
-    }
-    let prop: ref<ReflectionProp> = type.GetProperty(n"duplicateEquipped");
-    if !IsDefined(prop) {
-        prop = type.GetProperty(n"m_duplicateEquipped");
-    }
+    let prop: ref<ReflectionProp> = WardrobeTabsProp(Reflection.GetClassOf(ToVariant(item)), n"duplicateEquipped", n"m_duplicateEquipped");
     if !IsDefined(prop) {
         return false;
     }
