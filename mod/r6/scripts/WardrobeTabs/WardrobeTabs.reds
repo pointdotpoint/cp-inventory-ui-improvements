@@ -81,7 +81,7 @@ public abstract class WardrobeTabsConfig {
     public static func CameraAreas() -> Int32 = 5;
 
     // Release version, logged once per wardrobe opening.
-    public static func Version() -> String = "1.0.9";
+    public static func Version() -> String = "1.0.10";
     // Routine log lines (try-ons, camera moves, refills, clicks) for development; failures and
     // the opening line are always logged.
     public static func Verbose() -> Bool = false;
@@ -4525,11 +4525,13 @@ private func WardrobeTabsFilterChanged(screen: ref<WardrobeScreenController>) ->
 // A worn item's tile opens its slot; the + tile and a group header show the area's slots.
 // A release only counts on the widget the press started on: Enter that confirms a popup on
 // press would otherwise land its release on the button under the cursor (SAVE OUTFIT, which
-// opened the popup again).
+// opened the popup again). Only click (left mouse, Enter, pad A) and unequip_item presses count:
+// the delete key also presses the outfit under the cursor, and the Enter that confirmed the
+// deletion then put on the outfit that moved there (up to 1.0.9).
 @addMethod(inkPreviewGameController)
 protected cb func OnWardrobePress(evt: ref<inkPointerEvent>) -> Bool {
     let screen: ref<WardrobeScreenController> = this as WardrobeScreenController;
-    if IsDefined(screen) {
+    if IsDefined(screen) && (evt.IsAction(n"click") || evt.IsAction(n"unequip_item")) {
         screen.m_wtPressed = evt.GetTarget();
     }
     return false;
@@ -4834,6 +4836,8 @@ protected cb func OnWardrobeOutfitClick(evt: ref<inkPointerEvent>) -> Bool {
     }
     // Equipment-EX's delete key (drop_item) needs no press on the cell.
     if this.WardrobeTabsOutfitAccess(screen) {
+        // An earlier press that was dragged off its outfit must not pair with the popup's Enter.
+        screen.m_wtPressed = null;
         screen.m_outfitManager.ShowDeleteOutfitPopup(name);
     }
     return true;

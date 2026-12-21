@@ -30,13 +30,16 @@ A redesign of the Equipment-EX wardrobe screen for Cyberpunk 2077.
 
 ## Requirements
 
-- Cyberpunk 2077 2.5 or 2.51
+- Cyberpunk 2077 2.31, 2.5 or 2.51
 - [redscript](https://www.nexusmods.com/cyberpunk2077/mods/1511)
 - [RED4ext](https://www.nexusmods.com/cyberpunk2077/mods/2380)
 - [Codeware](https://www.nexusmods.com/cyberpunk2077/mods/7780)
 - [ArchiveXL](https://www.nexusmods.com/cyberpunk2077/mods/4198)
 - [TweakXL](https://www.nexusmods.com/cyberpunk2077/mods/4197)
 - [Equipment-EX](https://www.nexusmods.com/cyberpunk2077/mods/6945)
+
+On game 2.31, use Equipment-EX 1.2.9, or WEAVE: newer Equipment-EX versions need a newer game.
+Also use the RED4ext, Codeware, ArchiveXL and TweakXL versions made for 2.31, not the newest ones.
 
 Optional: [Mod Settings](https://www.nexusmods.com/cyberpunk2077/mods/4885) for the settings
 below.
