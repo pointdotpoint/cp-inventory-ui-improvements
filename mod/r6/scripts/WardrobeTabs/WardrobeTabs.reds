@@ -4525,13 +4525,13 @@ private func WardrobeTabsFilterChanged(screen: ref<WardrobeScreenController>) ->
 // A worn item's tile opens its slot; the + tile and a group header show the area's slots.
 // A release only counts on the widget the press started on: Enter that confirms a popup on
 // press would otherwise land its release on the button under the cursor (SAVE OUTFIT, which
-// opened the popup again). Only click (left mouse, Enter, pad A) and unequip_item presses count:
-// the delete key also presses the outfit under the cursor, and the Enter that confirmed the
-// deletion then put on the outfit that moved there (up to 1.0.9).
+// opened the popup again). Only click presses (left mouse, Enter, pad A) count: the delete
+// key also presses the outfit under the cursor, and the Enter that confirmed the deletion then
+// put on the outfit that moved there (up to 1.0.9).
 @addMethod(inkPreviewGameController)
 protected cb func OnWardrobePress(evt: ref<inkPointerEvent>) -> Bool {
     let screen: ref<WardrobeScreenController> = this as WardrobeScreenController;
-    if IsDefined(screen) && (evt.IsAction(n"click") || evt.IsAction(n"unequip_item")) {
+    if IsDefined(screen) && evt.IsAction(n"click") {
         screen.m_wtPressed = evt.GetTarget();
     }
     return false;
@@ -4554,7 +4554,8 @@ protected cb func OnWardrobeTileClick(evt: ref<inkPointerEvent>) -> Bool {
     if !IsDefined(screen) || !evt.IsAction(n"click") && !unequip {
         return false;
     }
-    if !this.WardrobeTabsPressedHere(screen, evt) {
+    // The game sends unequip_item on release only (inputContexts.xml), so there is no press to match.
+    if !unequip && !this.WardrobeTabsPressedHere(screen, evt) {
         return false;
     }
     let target: wref<inkWidget> = evt.GetCurrentTarget();
