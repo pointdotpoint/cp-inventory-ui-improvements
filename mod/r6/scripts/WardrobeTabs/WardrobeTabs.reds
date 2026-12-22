@@ -81,7 +81,7 @@ public abstract class WardrobeTabsConfig {
     public static func CameraAreas() -> Int32 = 5;
 
     // Release version, logged once per wardrobe opening.
-    public static func Version() -> String = "1.0.10";
+    public static func Version() -> String = "1.1.0";
     // Routine log lines (try-ons, camera moves, refills, clicks) for development; failures and
     // the opening line are always logged.
     public static func Verbose() -> Bool = false;
@@ -170,14 +170,32 @@ public abstract class WardrobeTabsConfig {
     // sidebar's column (the grid container's width plus GridLeft()). The drawn scroll bar
     // takes the host's right edge.
     public static func OutfitsWidth() -> Float = WardrobeTabsConfig.ContainerWidth() + WardrobeTabsConfig.GridLeft();
-    public static func OutfitColumns() -> Int32 = 4;
-    public static func OutfitCellWidth() -> Float = 396.0;
-    public static func OutfitCellHeight() -> Float = 172.0;
+    // One to four columns (the 1 2 3 4 buttons, OutfitSystem.m_wtOutfitColumns); the grid keeps
+    // the width four 396 wide cells take, so fewer columns make wider cells with larger icons.
+    public static func MinOutfitColumns() -> Int32 = 1;
+    public static func MaxOutfitColumns() -> Int32 = 4;
     public static func OutfitGap() -> Float = 16.0;
+    public static func OutfitCellWidth(columns: Int32) -> Float {
+        let gap: Float = WardrobeTabsConfig.OutfitGap();
+        return (4.0 * 396.0 + 3.0 * gap - Cast<Float>(columns - 1) * gap) / Cast<Float>(columns);
+    }
+    public static func OutfitCellHeight(columns: Int32) -> Float = WardrobeTabsConfig.OutfitIconTop() + WardrobeTabsConfig.OutfitIconSize(columns) + 22.0;
     // Item icons along the bottom of a cell, head to toe; the last slot reads +N when an
     // outfit has more. Item icons are about 200 tall, scaled to the slot.
-    public static func OutfitIcons() -> Int32 = 7;
-    public static func OutfitIconSize() -> Float = 46.0;
+    // Seven at four columns, as many as fit the wider cells.
+    public static func OutfitIcons(columns: Int32) -> Int32 {
+        let step: Float = WardrobeTabsConfig.OutfitIconSize(columns) + WardrobeTabsConfig.OutfitIconGap();
+        return Cast<Int32>((WardrobeTabsConfig.OutfitCellWidth(columns) - 26.0) / step);
+    }
+    public static func OutfitIconSize(columns: Int32) -> Float {
+        if columns <= 1 {
+            return 100.0;
+        }
+        if columns == 2 {
+            return 80.0;
+        }
+        return columns == 3 ? 60.0 : 46.0;
+    }
     public static func OutfitIconGap() -> Float = 6.0;
     public static func OutfitIconTop() -> Float = 104.0;
     // Visible height of the outfit grid, above the outfit bar, and the scroll per wheel notch.
@@ -211,6 +229,10 @@ public abstract class WardrobeTabsConfig {
     // The item-source buttons left of the search box (0..2, in the order of Equipment-EX's
     // ITEM SOURCE popup, which they replace): WARDROBE STORE, INVENTORY + STASH, INVENTORY.
     public static func SourceButton(index: Int32) -> Int32 = WardrobeTabsConfig.ClearNewButton() + 1 + index;
+    // The outfits view's column buttons 1 2 3 4, after the item-source buttons.
+    public static func OutfitColumnButton(columns: Int32) -> Int32 = WardrobeTabsConfig.SourceButton(2) + columns;
+    // HIDE PACKS / DONE below the PACK list's rows.
+    public static func PackHideButton() -> Int32 = WardrobeTabsConfig.OutfitColumnButton(WardrobeTabsConfig.MaxOutfitColumns()) + 1;
     public static func SourceOf(index: Int32) -> WardrobeItemSource {
         if index == 0 {
             return WardrobeItemSource.WardrobeStore;
@@ -324,6 +346,31 @@ public persistent let m_wtColumns: Int32;
 @addField(OutfitSystem)
 public persistent let m_wtOutfitSort: Int32;
 
+// Outfit grid columns picked with the 1 2 3 4 buttons in OUTFITS (0: never picked, four).
+@addField(OutfitSystem)
+public persistent let m_wtOutfitColumns: Int32;
+
+// The pack filter as last left: the ticked packs by prefix, and BASE GAME. Written when a tick
+// changes, read when the session's pack list is made (WardrobeTabsRestorePacks).
+@addField(OutfitSystem)
+public persistent let m_wtPackTicked: array<CName>;
+
+@addField(OutfitSystem)
+public persistent let m_wtPackBaseTicked: Bool;
+
+// Packs hidden with HIDE PACKS, by prefix: no row in the PACK list, no items in the grid.
+@addField(OutfitSystem)
+public persistent let m_wtHiddenPacks: array<CName>;
+
+public func WardrobeTabsOutfitColumns() -> Int32 {
+    let system: ref<OutfitSystem> = OutfitSystem.GetInstance(GetGameInstance());
+    let columns: Int32 = IsDefined(system) ? system.m_wtOutfitColumns : 0;
+    if columns < WardrobeTabsConfig.MinOutfitColumns() || columns > WardrobeTabsConfig.MaxOutfitColumns() {
+        return WardrobeTabsConfig.MaxOutfitColumns();
+    }
+    return columns;
+}
+
 public func WardrobeTabsColumns() -> Int32 {
     let system: ref<OutfitSystem> = OutfitSystem.GetInstance(GetGameInstance());
     let columns: Int32 = IsDefined(system) ? system.m_wtColumns : 0;
@@ -362,6 +409,8 @@ public class WardrobeTabsPack {
     public let order: Int32;
     // Ticked in the PACK list (WardrobeTabsPackList.Toggle).
     public let selected: Bool;
+    // Hidden with HIDE PACKS (WardrobeTabsPackList.SetHidden): never ticked while hidden.
+    public let hidden: Bool;
 
     public static func Create(name: String) -> ref<WardrobeTabsPack> {
         let pack: ref<WardrobeTabsPack> = new WardrobeTabsPack();
@@ -388,6 +437,41 @@ public class WardrobeTabsPackList {
     public let selected: Int32;
     public let only: Int32;
     public let version: Int32;
+    // Hidden packs: BASE GAME (the Mod Settings switch, set per opening), how many packs have
+    // `hidden` set, and a counter that changes whenever either does.
+    public let baseHidden: Bool;
+    public let hidden: Int32;
+    public let hideVersion: Int32;
+
+    public func Hiding() -> Bool {
+        return this.baseHidden || this.hidden > 0;
+    }
+
+    // Hides or shows pack `index`; a hidden pack loses its tick. True if a tick went.
+    public func SetHidden(index: Int32, hidden: Bool) -> Bool {
+        if index < 0 || index >= ArraySize(this.packs) || Equals(this.packs[index].hidden, hidden) {
+            return false;
+        }
+        let unticked: Bool = hidden && this.packs[index].selected;
+        this.packs[index].hidden = hidden;
+        this.packs[index].selected = this.packs[index].selected && !hidden;
+        this.hideVersion += 1;
+        this.Recount();
+        return unticked;
+    }
+
+    // BASE GAME hidden or not; hidden, it loses its tick. True if the tick went.
+    public func SetBaseHidden(hidden: Bool) -> Bool {
+        if Equals(this.baseHidden, hidden) {
+            return false;
+        }
+        let unticked: Bool = hidden && this.baseSelected;
+        this.baseHidden = hidden;
+        this.baseSelected = this.baseSelected && !hidden;
+        this.hideVersion += 1;
+        this.Recount();
+        return unticked;
+    }
 
     // A choice is 0 ALL, 1 BASE GAME, 2 + n pack n. ALL is "ticked" while nothing else is.
     public func IsSelected(choice: Int32) -> Bool {
@@ -416,13 +500,22 @@ public class WardrobeTabsPackList {
                 }
             }
         }
+        this.Recount();
+    }
+
+    // The counters, after ticks or hidden marks changed.
+    public func Recount() -> Void {
         this.selected = this.baseSelected ? 1 : 0;
         this.only = this.baseSelected ? 1 : 0;
+        this.hidden = 0;
         let index: Int32 = 0;
         while index < ArraySize(this.packs) {
             if this.packs[index].selected {
                 this.selected += 1;
                 this.only = index + 2;
+            }
+            if this.packs[index].hidden {
+                this.hidden += 1;
             }
             index += 1;
         }
@@ -431,6 +524,66 @@ public class WardrobeTabsPackList {
         }
         this.version += 1;
     }
+}
+
+// The pack with this prefix, added to the list if it is new: named through WardrobeTabsPackNames
+// or shown as the prefix in capitals.
+public func WardrobeTabsPackFor(list: ref<WardrobeTabsPackList>, prefix: String) -> ref<WardrobeTabsPack> {
+    for known in list.packs {
+        if Equals(known.prefix, prefix) {
+            return known;
+        }
+    }
+    let name: String = list.names.Name(prefix);
+    let pack: ref<WardrobeTabsPack> = WardrobeTabsPack.Create(StrLen(name) > 0 ? name : StrUpper(prefix));
+    pack.prefix = prefix;
+    pack.order = ArraySize(list.packs);
+    ArrayPush(list.packs, pack);
+    return pack;
+}
+
+// The saved pack filter and hidden packs, put on a new session's list. Their packs are added at
+// once, by prefix, so the first grid fill is already the filtered one.
+public func WardrobeTabsRestorePacks(system: ref<OutfitSystem>, list: ref<WardrobeTabsPackList>) -> Void {
+    let hidden: array<CName> = system.m_wtHiddenPacks;
+    for prefix in hidden {
+        if IsNameValid(prefix) {
+            let pack: ref<WardrobeTabsPack> = WardrobeTabsPackFor(list, NameToString(prefix));
+            pack.hidden = true;
+        }
+    }
+    let ticked: array<CName> = system.m_wtPackTicked;
+    for prefix in ticked {
+        if IsNameValid(prefix) {
+            let pack: ref<WardrobeTabsPack> = WardrobeTabsPackFor(list, NameToString(prefix));
+            pack.selected = !pack.hidden;
+        }
+    }
+    list.baseSelected = system.m_wtPackBaseTicked && !list.baseHidden;
+    list.hideVersion += 1;
+    list.Recount();
+}
+
+// Written only when a tick changed (a row click, the X, a pack hidden while ticked).
+public func WardrobeTabsSavePackTicks(system: ref<OutfitSystem>, list: ref<WardrobeTabsPackList>) -> Void {
+    let ticked: array<CName>;
+    for pack in list.packs {
+        if pack.selected {
+            ArrayPush(ticked, StringToName(pack.prefix));
+        }
+    }
+    system.m_wtPackTicked = ticked;
+    system.m_wtPackBaseTicked = list.baseSelected;
+}
+
+public func WardrobeTabsSavePackHidden(system: ref<OutfitSystem>, list: ref<WardrobeTabsPackList>) -> Void {
+    let hidden: array<CName>;
+    for pack in list.packs {
+        if pack.hidden {
+            ArrayPush(hidden, StringToName(pack.prefix));
+        }
+    }
+    system.m_wtHiddenPacks = hidden;
 }
 
 @addField(ViewManager)
@@ -496,16 +649,7 @@ public func WardrobeTabsDetectPack(list: ref<WardrobeTabsPackList>, record: Twea
     if StrLen(known) == 0 && WardrobeTabsIsBaseName(LocKeyToString(item.DisplayName())) {
         return list.baseMark;
     }
-    for pack in list.packs {
-        if Equals(pack.prefix, prefix) {
-            return pack;
-        }
-    }
-    let pack: ref<WardrobeTabsPack> = WardrobeTabsPack.Create(StrLen(known) > 0 ? known : StrUpper(prefix));
-    pack.prefix = prefix;
-    pack.order = ArraySize(list.packs);
-    ArrayPush(list.packs, pack);
-    return pack;
+    return WardrobeTabsPackFor(list, prefix);
 }
 
 // A base-game name: no name, or "LocKey#" with a short number. Base-game keys are small
@@ -632,6 +776,18 @@ public let m_wtHidden: Bool;
 @addField(InventoryGridSlotData)
 public let m_wtHiddenCount: Int32;
 
+// In a pack hidden with HIDE PACKS or the Mod Settings switch (WardrobeTabsMarkPackHidden, once
+// per capture): out of the grid, the counts and the NEW dots. A slot's count leaves out the
+// items m_wtHidden already covers; m_wtPackMarked says its items carry marks to clear.
+@addField(InventoryGridItemData)
+public let m_wtPackHidden: Bool;
+
+@addField(InventoryGridSlotData)
+public let m_wtPackHiddenCount: Int32;
+
+@addField(InventoryGridSlotData)
+public let m_wtPackMarked: Bool;
+
 @addField(InventoryGridItemData)
 public let m_wtSearchReady: Bool;
 
@@ -644,6 +800,33 @@ public let m_wtPackReady: Bool;
 // The PACK list: open or not, and which pack choice each row stands for.
 @addField(WardrobeScreenController)
 public let m_wtPackOpen: Bool;
+
+// HIDE PACKS mode of the open list: rows hide or show their pack. Dirty once one changed, so
+// leaving the mode refills the grid once.
+@addField(WardrobeScreenController)
+public let m_wtPackHide: Bool;
+
+@addField(WardrobeScreenController)
+public let m_wtPackHideDirty: Bool;
+
+// The X on the PACK button, shown while a pack is ticked.
+@addField(WardrobeScreenController)
+public let m_wtPackClear: wref<inkCanvas>;
+
+// NEW records outside hidden packs (WardrobeTabsVisibleNew), cached against the NEW count and
+// the list's hideVersion; -1 after the NEW records changed.
+@addField(WardrobeScreenController)
+public let m_wtNewVisible: Int32;
+
+@addField(WardrobeScreenController)
+public let m_wtNewVisibleCount: Int32;
+
+@addField(WardrobeScreenController)
+public let m_wtNewVisibleVersion: Int32;
+
+// The column count the pooled outfit cells were made for.
+@addField(WardrobeScreenController)
+public let m_wtOutfitCellColumns: Int32;
 
 @addField(WardrobeScreenController)
 public let m_wtPackMenu: wref<inkCanvas>;
@@ -1509,6 +1692,12 @@ private func WardrobeTabsBuild(screen: ref<WardrobeScreenController>) -> Void {
         loc.Refresh();
     }
     screen.m_wtSettings = new WardrobeTabsSettings();
+    // BASE GAME hidden or not, from Mod Settings; a tick it had goes.
+    let packs: ref<WardrobeTabsPackList> = this.WardrobeTabsPacks();
+    if packs.SetBaseHidden(screen.m_wtSettings.hideBaseGame) {
+        WardrobeTabsSavePackTicks(screen.m_outfitSystem, packs);
+    }
+    screen.m_wtNewVisibleCount = -1;
     let panel: ref<inkCompoundWidget> = this.GetChildWidgetByPath(n"wrapper/wrapper/vendorPanel") as inkCompoundWidget;
     let wrapper: ref<inkCompoundWidget> = this.GetChildWidgetByPath(n"wrapper") as inkCompoundWidget;
     if !IsDefined(panel) || !IsDefined(wrapper) {
@@ -1627,7 +1816,9 @@ private func WardrobeTabsBuild(screen: ref<WardrobeScreenController>) -> Void {
     let packList: ref<WardrobeTabsPackList> = ViewManager.GetInstance(GetGameInstance()).m_wtPackList;
     let packCount: Int32 = IsDefined(packList) ? ArraySize(packList.packs) : 0;
     ModLog(n"WardrobeTabs", "Wardrobe UI Improvements " + WardrobeTabsConfig.Version() + " ready (" + ToString(packCount) + " mod packs; " + ToString(WardrobeTabsColumns()) + " columns; hover try-on "
-        + ToString(screen.m_wtSettings.hoverTryOn) + ", area camera " + ToString(screen.m_wtSettings.areaCamera) + ")");
+        + ToString(screen.m_wtSettings.hoverTryOn) + ", area camera " + ToString(screen.m_wtSettings.areaCamera)
+        + "; " + ToString(WardrobeTabsOutfitColumns()) + " outfit columns; " + ToString(packs.selected) + " packs ticked; hide base game "
+        + ToString(packs.baseHidden) + ", " + ToString(packs.hidden) + " packs hidden)");
 }
 
 // Header at the top of the item panel's header column, across sidebar and grid: title and
@@ -1862,6 +2053,76 @@ private func WardrobeTabsBuildPacks(screen: ref<WardrobeScreenController>, conta
             sourceX += widths[sourceIndex] + 8.0;
             sourceIndex += 1;
         }
+        // Outfit columns 1 2 3 4 (OutfitColumnButton()), in OUTFITS where the card grid's
+        // 4 5 6 7 are in the wardrobe.
+        if ArraySize(screen.m_wtButtons) != WardrobeTabsConfig.OutfitColumnButton(WardrobeTabsConfig.MinOutfitColumns()) {
+            ModLog(n"WardrobeTabs", "Outfit column buttons at index " + ToString(ArraySize(screen.m_wtButtons)) + ", expected " + ToString(WardrobeTabsConfig.OutfitColumnButton(WardrobeTabsConfig.MinOutfitColumns())));
+        }
+        let outfitColumns: Int32 = WardrobeTabsConfig.MinOutfitColumns();
+        while outfitColumns <= WardrobeTabsConfig.MaxOutfitColumns() {
+            let x: Float = width - 610.0 - 12.0 - Cast<Float>(WardrobeTabsConfig.MaxOutfitColumns() - outfitColumns + 1) * 54.0 + 6.0;
+            ArrayPush(screen.m_wtOutfitsOnly, this.WardrobeTabsMakeButton(screen, screen.m_wtHeader, ToString(outfitColumns), x, 148.0, 48.0, 62.0));
+            outfitColumns += 1;
+        }
+        // HIDE PACKS / DONE (PackHideButton()), below the PACK list's rows; placed per redraw.
+        this.WardrobeTabsMakeButton(screen, menu, WardrobeTabsText(n"WUI-Pack-Hide"), 10.0, 8.0, 300.0, height);
+        let hideText: wref<inkText> = screen.m_wtButtonTexts[ArraySize(screen.m_wtButtonTexts) - 1];
+        hideText.SetFontSize(24);
+        // An X at the right end of PACK, shown while a pack is ticked: unticks them all. After
+        // the button among the header's children, so it is on top and takes the click.
+        let clear: ref<inkCanvas> = new inkCanvas();
+        clear.SetName(n"wardrobePackClear");
+        clear.SetAnchor(inkEAnchor.TopLeft);
+        clear.SetSize(48.0, 62.0);
+        clear.SetMargin(new inkMargin(width - 610.0 + 290.0 - 48.0, 148.0, 0.0, 0.0));
+        clear.SetInteractive(true);
+        clear.SetVisible(false);
+        clear.RegisterToCallback(n"OnPress", this, n"OnWardrobePress");
+        clear.RegisterToCallback(n"OnRelease", this, n"OnWardrobePackClear");
+        clear.RegisterToCallback(n"OnHoverOver", this, n"OnWardrobeSearchClearHoverOver");
+        clear.RegisterToCallback(n"OnHoverOut", this, n"OnWardrobeSearchClearHoverOut");
+        clear.Reparent(screen.m_wtHeader);
+        let mark: ref<inkText> = this.WardrobeTabsMakeText(30, 0.0);
+        mark.SetText("X");
+        mark.SetAnchor(inkEAnchor.Centered);
+        mark.SetAnchorPoint(0.5, 0.5);
+        WardrobeTabsPaint(mark, n"MainColors.MildRed");
+        mark.SetInteractive(false);
+        mark.Reparent(clear);
+        screen.m_wtPackClear = clear;
+    }
+}
+
+// The X on PACK: every tick goes, as with ALL, and the list stays open or closed as it was.
+@addMethod(inkPreviewGameController)
+protected cb func OnWardrobePackClear(evt: ref<inkPointerEvent>) -> Bool {
+    let screen: ref<WardrobeScreenController> = this as WardrobeScreenController;
+    if !IsDefined(screen) || !evt.IsAction(n"click") || !this.WardrobeTabsPressedHere(screen, evt) {
+        return false;
+    }
+    let packs: ref<WardrobeTabsPackList> = this.WardrobeTabsPacks();
+    if packs.selected != 0 {
+        this.PlaySound(n"Button", n"OnPress");
+        packs.Toggle(0);
+        WardrobeTabsSavePackTicks(screen.m_outfitSystem, packs);
+        WardrobeTabsDebug("Pack filter: cleared with the X");
+        this.WardrobeTabsFilterChanged(screen);
+    }
+    return true;
+}
+
+// Leaves HIDE PACKS mode; the grid is refilled once if a pack was hidden or shown.
+@addMethod(inkPreviewGameController)
+private func WardrobeTabsEndPackHide(screen: ref<WardrobeScreenController>) -> Void {
+    screen.m_wtPackHide = false;
+    screen.m_wtPackRowsReady = false;
+    screen.m_wtPackScroll = -1;
+    if screen.m_wtPackHideDirty {
+        screen.m_wtPackHideDirty = false;
+        this.WardrobeTabsMarkPackHidden(screen);
+        this.WardrobeTabsFilterChanged(screen);
+    } else {
+        this.WardrobeTabsRedraw(screen);
     }
 }
 
@@ -1959,6 +2220,10 @@ private func WardrobeTabsPacks() -> ref<WardrobeTabsPackList> {
         list.index = new inkHashMap();
         list.baseMark = new WardrobeTabsPack();
         list.names = new WardrobeTabsPackNames();
+        let system: ref<OutfitSystem> = OutfitSystem.GetInstance(GetGameInstance());
+        if IsDefined(system) {
+            WardrobeTabsRestorePacks(system, list);
+        }
         view.m_wtPackList = list;
     }
     return view.m_wtPackList;
@@ -2042,9 +2307,17 @@ private func WardrobeTabsRedrawPacks(screen: ref<WardrobeScreenController>) -> V
     let view: ref<ViewManager> = this.WardrobeTabsView();
     let list: ref<WardrobeTabsPackList> = this.WardrobeTabsPacks();
     let newCount: Int32 = ArraySize(screen.m_outfitSystem.m_wtNewItems);
-    screen.m_wtButtonNews[button].SetVisible(newCount > 0);
+    let newVisible: Int32 = this.WardrobeTabsVisibleNew(screen);
+    screen.m_wtButtonNews[button].SetVisible(newVisible > 0);
     screen.m_wtButtonTexts[button].SetText(WardrobeTabsTextF(n"WUI-Header-Pack", [this.WardrobeTabsPackFilterName()]));
     this.WardrobeTabsStyleButton(screen, button, list.selected != 0 || screen.m_wtPackOpen);
+    // The X, and the label out of its way.
+    let clearable: Bool = list.selected != 0 && !view.m_wtOutfitsSection;
+    if IsDefined(screen.m_wtPackClear) && NotEquals(screen.m_wtPackClear.IsVisible(), clearable) {
+        screen.m_wtPackClear.SetVisible(clearable);
+        screen.m_wtButtonTexts[button].SetSize(clearable ? 222.0 : 266.0, 34.0);
+        screen.m_wtButtonTexts[button].SetTranslation(clearable ? -22.0 : 0.0, 0.0);
+    }
     let open: Bool = screen.m_wtPackOpen && !view.m_wtOutfitsSection;
     if IsDefined(screen.m_wtPackMenu) {
         screen.m_wtPackMenu.SetVisible(open);
@@ -2081,19 +2354,30 @@ private func WardrobeTabsRedrawPacks(screen: ref<WardrobeScreenController>) -> V
         screen.m_wtPackNewItems = newCount;
         screen.m_wtPackNewPacks = ArraySize(list.packs);
     }
-    let total: Int32 = list.baseCount;
+    let hide: Bool = screen.m_wtPackHide;
+    let total: Int32 = list.baseHidden ? 0 : list.baseCount;
     for pack in list.packs {
-        total += pack.count;
+        if !pack.hidden {
+            total += pack.count;
+        }
     }
-    // Packs with owned items (and the ticked ones), by name.
+    // Packs with owned items (and the ticked ones), by name, without the hidden ones. In HIDE
+    // PACKS mode: every pack with owned items and the hidden ones, no ALL or BASE GAME.
     if !screen.m_wtPackRowsReady || screen.m_wtPackRowsPacks != ArraySize(list.packs) || screen.m_wtPackRowsChoice != list.version {
         ArrayClear(screen.m_wtPackRowChoice);
-        ArrayPush(screen.m_wtPackRowChoice, 0);
-        ArrayPush(screen.m_wtPackRowChoice, 1);
+        if !hide {
+            ArrayPush(screen.m_wtPackRowChoice, 0);
+            if !list.baseHidden {
+                ArrayPush(screen.m_wtPackRowChoice, 1);
+            }
+        }
+        let fixed: Int32 = ArraySize(screen.m_wtPackRowChoice);
         let index: Int32 = 0;
         while index < ArraySize(list.packs) {
-            if list.packs[index].count > 0 || list.packs[index].selected {
-                let at: Int32 = 2;
+            let listed: Bool = hide ? (list.packs[index].count > 0 || list.packs[index].hidden)
+                : (!list.packs[index].hidden && (list.packs[index].count > 0 || list.packs[index].selected));
+            if listed {
+                let at: Int32 = fixed;
                 while at < ArraySize(screen.m_wtPackRowChoice)
                     && StrCmp(list.packs[screen.m_wtPackRowChoice[at] - 2].lower, list.packs[index].lower) <= 0 {
                     at += 1;
@@ -2133,21 +2417,40 @@ private func WardrobeTabsRedrawPacks(screen: ref<WardrobeScreenController>) -> V
             let count: Int32 = choice == 0 ? total : (choice == 1 ? list.baseCount : list.packs[choice - 2].count);
             screen.m_wtButtonTexts[at].SetText(this.WardrobeTabsPackChoiceName(choice));
             screen.m_wtButtonCounts[at].SetText(ToString(count));
-            screen.m_wtButtonNews[at].SetVisible(choice == 0 ? newCount > 0
+            screen.m_wtButtonNews[at].SetVisible(choice == 0 ? newVisible > 0
                 : (choice == 1 ? screen.m_wtPackNewBase : (choice - 2 < ArraySize(screen.m_wtPackNew) && screen.m_wtPackNew[choice - 2])));
-            let ticked: Bool = list.IsSelected(choice);
+            let ticked: Bool = !hide && list.IsSelected(choice);
+            // HIDE PACKS mode: a hidden pack is dimmed and reads HIDDEN where its count was.
+            let hidden: Bool = hide && choice >= 2 && list.packs[choice - 2].hidden;
+            if hidden {
+                screen.m_wtButtonCounts[at].SetText(WardrobeTabsText(n"WUI-Pack-Hidden"));
+            }
+            if hide {
+                screen.m_wtButtonNews[at].SetVisible(false);
+            }
+            screen.m_wtButtons[at].SetOpacity(hidden ? 0.5 : 1.0);
             this.WardrobeTabsStyleButton(screen, at, ticked);
             if row < ArraySize(screen.m_wtPackBoxes) && row < ArraySize(screen.m_wtPackTicks) {
-                screen.m_wtPackBoxes[row].SetVisible(choice != 0);
+                screen.m_wtPackBoxes[row].SetVisible(choice != 0 && !hide);
                 screen.m_wtPackTicks[row].SetVisible(choice != 0 && ticked);
             }
         }
         row += 1;
     }
     let shown: Int32 = Min(size, rows);
-    let listHeight: Float = Cast<Float>(shown) * (WardrobeTabsConfig.PackRowHeight() + 4.0) - 4.0;
+    let rowStep: Float = WardrobeTabsConfig.PackRowHeight() + 4.0;
+    let listHeight: Float = MaxF(Cast<Float>(shown) * rowStep - 4.0, 0.0);
+    // HIDE PACKS / DONE below the rows.
+    let footer: Int32 = WardrobeTabsConfig.PackHideButton();
+    let footerHeight: Float = 0.0;
+    if footer < ArraySize(screen.m_wtButtons) {
+        footerHeight = rowStep;
+        screen.m_wtButtons[footer].SetMargin(new inkMargin(10.0, 8.0 + Cast<Float>(shown) * rowStep, 0.0, 0.0));
+        screen.m_wtButtonTexts[footer].SetText(WardrobeTabsText(hide ? n"WUI-Pack-Done" : n"WUI-Pack-Hide"));
+        this.WardrobeTabsStyleButton(screen, footer, hide);
+    }
     if IsDefined(screen.m_wtPackMenu) {
-        screen.m_wtPackMenu.SetHeight(listHeight + 16.0);
+        screen.m_wtPackMenu.SetHeight(listHeight + 16.0 + footerHeight);
     }
     if IsDefined(screen.m_wtPackTrack) && IsDefined(screen.m_wtPackThumb) {
         screen.m_wtPackTrack.SetVisible(maxScroll > 0);
@@ -2363,8 +2666,10 @@ private func WardrobeTabsBuildOutfits(screen: ref<WardrobeScreenController>) -> 
 // row of item icons.
 @addMethod(inkPreviewGameController)
 private func WardrobeTabsMakeOutfitCell(screen: ref<WardrobeScreenController>) -> Void {
-    let width: Float = WardrobeTabsConfig.OutfitCellWidth();
-    let height: Float = WardrobeTabsConfig.OutfitCellHeight();
+    let columns: Int32 = screen.m_wtOutfitCellColumns;
+    let icons: Int32 = WardrobeTabsConfig.OutfitIcons(columns);
+    let width: Float = WardrobeTabsConfig.OutfitCellWidth(columns);
+    let height: Float = WardrobeTabsConfig.OutfitCellHeight(columns);
     let cell: ref<inkCanvas> = new inkCanvas();
     cell.SetAnchor(inkEAnchor.TopLeft);
     cell.SetSize(width, height);
@@ -2412,9 +2717,9 @@ private func WardrobeTabsMakeOutfitCell(screen: ref<WardrobeScreenController>) -
     icon.SetSize(44.0, 44.0);
     icon.SetInteractive(false);
     icon.Reparent(star);
-    let size: Float = WardrobeTabsConfig.OutfitIconSize();
+    let size: Float = WardrobeTabsConfig.OutfitIconSize(columns);
     let slot: Int32 = 0;
-    while slot < WardrobeTabsConfig.OutfitIcons() {
+    while slot < icons {
         let holder: ref<inkCanvas> = new inkCanvas();
         holder.SetAnchor(inkEAnchor.TopLeft);
         holder.SetSize(size, size);
@@ -2432,7 +2737,7 @@ private func WardrobeTabsMakeOutfitCell(screen: ref<WardrobeScreenController>) -
         ArrayPush(screen.m_wtOutfitIconSlots, holder);
         ArrayPush(screen.m_wtOutfitIcons, image);
         ArrayPush(screen.m_wtOutfitIconPaths, "");
-        if slot == WardrobeTabsConfig.OutfitIcons() - 1 {
+        if slot == icons - 1 {
             let more: ref<inkText> = this.WardrobeTabsMakeText(24, 0.0);
             more.SetAnchor(inkEAnchor.Centered);
             more.SetAnchorPoint(0.5, 0.5);
@@ -2473,7 +2778,7 @@ private func WardrobeTabsFillOutfitIcons(screen: ref<WardrobeScreenController>, 
         ArrayInsert(keys, at, key);
         ArrayInsert(paths, at, path);
     }
-    let icons: Int32 = WardrobeTabsConfig.OutfitIcons();
+    let icons: Int32 = WardrobeTabsConfig.OutfitIcons(screen.m_wtOutfitCellColumns);
     let count: Int32 = ArraySize(paths);
     let shown: Int32 = count > icons ? icons - 1 : count;
     let slot: Int32 = 0;
@@ -2520,12 +2825,17 @@ private func WardrobeTabsShowOutfits(screen: ref<WardrobeScreenController>) -> V
     this.WardrobeTabsAppendSorted(screen, favourites);
     this.WardrobeTabsAppendSorted(screen, others);
     let count: Int32 = ArraySize(screen.m_wtOutfitNames);
+    // Another column count (the 1 2 3 4 buttons): the pooled cells have the old size and go.
+    let columns: Int32 = WardrobeTabsOutfitColumns();
+    if screen.m_wtOutfitCellColumns != columns {
+        this.WardrobeTabsDropOutfitCells(screen);
+        screen.m_wtOutfitCellColumns = columns;
+    }
     while ArraySize(screen.m_wtOutfitCells) < count {
         this.WardrobeTabsMakeOutfitCell(screen);
     }
-    let columns: Int32 = WardrobeTabsConfig.OutfitColumns();
-    let stepX: Float = WardrobeTabsConfig.OutfitCellWidth() + WardrobeTabsConfig.OutfitGap();
-    let stepY: Float = WardrobeTabsConfig.OutfitCellHeight() + WardrobeTabsConfig.OutfitGap();
+    let stepX: Float = WardrobeTabsConfig.OutfitCellWidth(columns) + WardrobeTabsConfig.OutfitGap();
+    let stepY: Float = WardrobeTabsConfig.OutfitCellHeight(columns) + WardrobeTabsConfig.OutfitGap();
     let index: Int32 = 0;
     while index < ArraySize(screen.m_wtOutfitCells) {
         let cell: wref<inkCanvas> = screen.m_wtOutfitCells[index];
@@ -2550,6 +2860,29 @@ private func WardrobeTabsShowOutfits(screen: ref<WardrobeScreenController>) -> V
     this.WardrobeTabsScrollOutfits(screen, screen.m_wtOutfitScroll);
     WardrobeTabsDebug("Outfits view: " + ToString(count) + " of " + ToString(ArraySize(all)) + " outfits in "
         + ToString(rows) + " rows, " + ToString(ArraySize(screen.m_wtOutfitCells)) + " cells, content height " + FloatToString(height));
+}
+
+// Removes the pooled outfit cells and everything kept per cell.
+@addMethod(inkPreviewGameController)
+private func WardrobeTabsDropOutfitCells(screen: ref<WardrobeScreenController>) -> Void {
+    if IsDefined(screen.m_wtOutfitContent) {
+        for cell in screen.m_wtOutfitCells {
+            if IsDefined(cell) {
+                screen.m_wtOutfitContent.RemoveChild(cell);
+            }
+        }
+    }
+    ArrayClear(screen.m_wtOutfitCells);
+    ArrayClear(screen.m_wtOutfitCellBgs);
+    ArrayClear(screen.m_wtOutfitCellBars);
+    ArrayClear(screen.m_wtOutfitCellNames);
+    ArrayClear(screen.m_wtOutfitCellInfos);
+    ArrayClear(screen.m_wtOutfitStars);
+    ArrayClear(screen.m_wtOutfitStarIcons);
+    ArrayClear(screen.m_wtOutfitIconSlots);
+    ArrayClear(screen.m_wtOutfitIcons);
+    ArrayClear(screen.m_wtOutfitIconPaths);
+    ArrayClear(screen.m_wtOutfitMores);
 }
 
 // Appends names to m_wtOutfitNames (and their stamps to m_wtOutfitStamps) in the SORT order:
@@ -2992,6 +3325,7 @@ private func WardrobeTabsScanNew(screen: ref<WardrobeScreenController>) -> Void 
         set.Insert(TDBID.ToNumber(record), mark);
     }
     this.WardrobeTabsView().m_wtNewSet = set;
+    screen.m_wtNewVisibleCount = -1;
     WardrobeTabsDebug("NEW tags: " + ToString(ArraySize(owned)) + " owned items, " + ToString(added) + " not seen before"
         + (ready ? ", " + ToString(tagged) + " tagged" : " (first scan: recorded, none tagged)")
         + "; " + ToString(ArraySize(system.m_wtNewItems)) + " NEW, " + ToString(ArraySize(system.m_wtSeen)) + " seen");
@@ -3008,7 +3342,7 @@ private func WardrobeTabsUpdateNewSlots(screen: ref<WardrobeScreenController>) -
     let index: Int32 = 0;
     while index < ArraySize(screen.m_wtSlots) {
         for child in screen.m_wtSlots[index].Children {
-            if WardrobeTabsIsNew(WardrobeTabsItemID(child)) && (!this.WardrobeTabsFiltering(screen) || this.WardrobeTabsMatches(screen, child)) {
+            if !child.m_wtPackHidden && WardrobeTabsIsNew(WardrobeTabsItemID(child)) && (!this.WardrobeTabsFiltering(screen) || this.WardrobeTabsMatches(screen, child)) {
                 screen.m_wtSlotNew[index] = true;
                 break;
             }
@@ -3027,6 +3361,7 @@ private func WardrobeTabsClearNew(screen: ref<WardrobeScreenController>, itemID:
     }
     set.Remove(TDBID.ToNumber(record));
     ArrayRemove(screen.m_outfitSystem.m_wtNewItems, record);
+    screen.m_wtNewVisibleCount = -1;
     this.WardrobeTabsUpdateNewSlots(screen);
     return true;
 }
@@ -3037,12 +3372,70 @@ private func WardrobeTabsClearNew(screen: ref<WardrobeScreenController>, itemID:
 private func WardrobeTabsClearAllNew(screen: ref<WardrobeScreenController>) -> Void {
     let count: Int32 = ArraySize(screen.m_outfitSystem.m_wtNewItems);
     ArrayClear(screen.m_outfitSystem.m_wtNewItems);
+    screen.m_wtNewVisibleCount = -1;
     this.WardrobeTabsView().m_wtNewSet = new inkHashMap();
     screen.m_wtNewOnly = false;
     screen.m_wtNewOnlySet = new inkHashMap();
     WardrobeTabsDebug("NEW tags cleared: " + ToString(count));
     // Refills the grid (cards redraw without their tags), redoes the dots, redraws.
     this.WardrobeTabsFilterChanged(screen);
+}
+
+// Marks the items of hidden packs (HIDE PACKS, the Mod Settings switch for base-game items), once
+// per capture and when the hidden packs change, so nothing looks packs up per card or per redraw.
+// With nothing hidden it only passes over the slots, clearing marks left from before.
+@addMethod(inkPreviewGameController)
+private func WardrobeTabsMarkPackHidden(screen: ref<WardrobeScreenController>) -> Void {
+    let list: ref<WardrobeTabsPackList> = this.WardrobeTabsPacks();
+    let hiding: Bool = list.Hiding();
+    for slot in screen.m_wtSlots {
+        if hiding || slot.m_wtPackMarked {
+            let count: Int32 = 0;
+            for child in slot.Children {
+                let hidden: Bool = false;
+                if hiding {
+                    if !child.m_wtPackReady {
+                        child.m_wtPack = WardrobeTabsPackIn(list, WardrobeTabsItemID(child));
+                        child.m_wtPackReady = true;
+                    }
+                    let pack: wref<WardrobeTabsPack> = child.m_wtPack;
+                    hidden = IsDefined(pack) ? pack.hidden : list.baseHidden;
+                }
+                child.m_wtPackHidden = hidden;
+                if hidden && !child.m_wtHidden {
+                    count += 1;
+                }
+            }
+            slot.m_wtPackHiddenCount = count;
+            slot.m_wtPackMarked = hiding;
+        }
+    }
+}
+
+// NEW records outside hidden packs, for the PACK and NEW buttons: every NEW record while nothing
+// is hidden, else counted once per change of the NEW records or the hidden packs.
+@addMethod(inkPreviewGameController)
+private func WardrobeTabsVisibleNew(screen: ref<WardrobeScreenController>) -> Int32 {
+    let newItems: array<TweakDBID> = screen.m_outfitSystem.m_wtNewItems;
+    let count: Int32 = ArraySize(newItems);
+    let list: ref<WardrobeTabsPackList> = this.WardrobeTabsPacks();
+    if count == 0 || !list.Hiding() {
+        return count;
+    }
+    if screen.m_wtNewVisibleCount != count || screen.m_wtNewVisibleVersion != list.hideVersion {
+        let visible: Int32 = 0;
+        for record in newItems {
+            let pack: wref<WardrobeTabsPack> = WardrobeTabsPackIn(list, ItemID.FromTDBID(record));
+            let hidden: Bool = IsDefined(pack) ? pack.hidden : list.baseHidden;
+            if !hidden {
+                visible += 1;
+            }
+        }
+        screen.m_wtNewVisible = visible;
+        screen.m_wtNewVisibleCount = count;
+        screen.m_wtNewVisibleVersion = list.hideVersion;
+    }
+    return screen.m_wtNewVisible;
 }
 
 // Splits a freshly populated source into its slots and tags each slot with its area.
@@ -3069,6 +3462,7 @@ private func WardrobeTabsCapture(screen: ref<WardrobeScreenController>) -> Void 
         this.WardrobeTabsScanNew(screen);
     }
     this.WardrobeTabsUpdateWorn(screen);
+    this.WardrobeTabsMarkPackHidden(screen);
     // Counted when the PACK list next shows (WardrobeTabsRedrawPacks), or now for the
     // verbose "Packs:" summary.
     screen.m_wtPackCounted = false;
@@ -3393,7 +3787,7 @@ private func WardrobeTabsPrepareSearchNames(screen: ref<WardrobeScreenController
 @addMethod(inkPreviewGameController)
 private func WardrobeTabsMatches(screen: ref<WardrobeScreenController>, item: ref<InventoryGridItemData>) -> Bool {
     // With WEAVE, Item is null until the card is first shown; the helpers read its cache.
-    if !IsDefined(item) || item.m_wtHidden {
+    if !IsDefined(item) || item.m_wtHidden || item.m_wtPackHidden {
         return false;
     }
     if screen.m_wtEquippedOnly && !WardrobeTabsItemEquipped(screen.m_outfitSystem, item) {
@@ -3433,7 +3827,7 @@ private func WardrobeTabsUpdateMatches(screen: ref<WardrobeScreenController>) ->
     for slot in screen.m_wtSlots {
         let count: Int32 = 0;
         if !filtering {
-            count = ArraySize(slot.Children) - slot.m_wtHiddenCount;
+            count = WardrobeTabsSlotTotal(slot);
         } else {
             for child in slot.Children {
                 if this.WardrobeTabsMatches(screen, child) {
@@ -3450,6 +3844,11 @@ private func WardrobeTabsFiltering(screen: ref<WardrobeScreenController>) -> Boo
     return screen.m_wtEquippedOnly || screen.m_wtNewOnly || NotEquals(screen.m_wtQuery, "") || this.WardrobeTabsPacks().selected != 0;
 }
 
+// A slot's items without those WEAVE hides and those in hidden packs.
+public func WardrobeTabsSlotTotal(slot: ref<InventoryGridSlotData>) -> Int32 {
+    return ArraySize(slot.Children) - slot.m_wtHiddenCount - slot.m_wtPackHiddenCount;
+}
+
 // Shows the selected slot's items in the grid, those matching any search or filter. Excluding
 // the slot data drops its header; clearing IsCollapsed keeps its items visible whatever Equipment-EX
 // remembers for it. Without a scroll reset the position is kept across the rebuild.
@@ -3463,7 +3862,7 @@ private func WardrobeTabsApply(screen: ref<WardrobeScreenController>, resetScrol
         slot.IsCollapsed = false;
         let filtering: Bool = this.WardrobeTabsFiltering(screen);
         for child in slot.Children {
-            if filtering ? this.WardrobeTabsMatches(screen, child) : !child.m_wtHidden {
+            if filtering ? this.WardrobeTabsMatches(screen, child) : (!child.m_wtHidden && !child.m_wtPackHidden) {
                 ArrayPush(kept, child);
             }
         }
@@ -3679,7 +4078,7 @@ private func WardrobeTabsRedrawHeader(screen: ref<WardrobeScreenController>, sel
     }
     let slot: ref<InventoryGridSlotData> = screen.m_wtSlots[selected];
     screen.m_wtTitle.SetText(slot.ItemData.CategoryName);
-    let total: Int32 = ArraySize(slot.Children) - slot.m_wtHiddenCount;
+    let total: Int32 = WardrobeTabsSlotTotal(slot);
     let text: String = WardrobeTabsCount("WUI-Count-Items", total);
     if this.WardrobeTabsFiltering(screen) {
         text += "  |  " + WardrobeTabsTextF(n"WUI-Count-Match", [ToString(screen.m_wtMatches[selected])]);
@@ -3697,7 +4096,9 @@ private func WardrobeTabsAreaSlots(screen: ref<WardrobeScreenController>, area: 
     let slots: array<Int32>;
     let index: Int32 = 0;
     while index < ArraySize(screen.m_wtSlots) {
-        if screen.m_wtSlots[index].m_wtTab - 1 == area && (!filtering || screen.m_wtMatches[index] > 0) {
+        // Without a filter, a slot shows unless hidden packs hold all its items.
+        let slot: ref<InventoryGridSlotData> = screen.m_wtSlots[index];
+        if slot.m_wtTab - 1 == area && (filtering ? screen.m_wtMatches[index] > 0 : (slot.m_wtPackHiddenCount == 0 || WardrobeTabsSlotTotal(slot) > 0)) {
             ArrayPush(slots, index);
         }
         index += 1;
@@ -3830,8 +4231,7 @@ private func WardrobeTabsRedrawButtons(screen: ref<WardrobeScreenController>, se
     if newOnly < buttons {
         this.WardrobeTabsStyleButton(screen, newOnly, screen.m_wtNewOnly);
         // Dimmed while nothing is NEW (it can still be switched off).
-        let newItems: array<TweakDBID> = screen.m_outfitSystem.m_wtNewItems;
-        screen.m_wtButtons[newOnly].SetOpacity(screen.m_wtNewOnly || ArraySize(newItems) > 0 ? 1.0 : 0.4);
+        screen.m_wtButtons[newOnly].SetOpacity(screen.m_wtNewOnly || this.WardrobeTabsVisibleNew(screen) > 0 ? 1.0 : 0.4);
     }
     // Chips: one page of the area's slots, PREVIOUS / NEXT when there is more.
     let slots: array<Int32> = this.WardrobeTabsAreaSlots(screen, view.m_wtArea);
@@ -3857,7 +4257,7 @@ private func WardrobeTabsRedrawButtons(screen: ref<WardrobeScreenController>, se
             screen.m_wtButtonNews[button].SetVisible(index < ArraySize(screen.m_wtSlotNew) && screen.m_wtSlotNew[index]);
             let slot: ref<InventoryGridSlotData> = screen.m_wtSlots[index];
             screen.m_wtButtonTexts[button].SetText(slot.ItemData.CategoryName);
-            screen.m_wtButtonCounts[button].SetText(filtering ? ToString(screen.m_wtMatches[index]) : ToString(ArraySize(slot.Children) - slot.m_wtHiddenCount));
+            screen.m_wtButtonCounts[button].SetText(filtering ? ToString(screen.m_wtMatches[index]) : ToString(WardrobeTabsSlotTotal(slot)));
             this.WardrobeTabsStyleButton(screen, button, index == selected);
             screen.m_wtButtonWorn[button] = index != selected && this.WardrobeTabsIsWorn(screen, index);
             this.WardrobeTabsTintWorn(screen, button);
@@ -3883,6 +4283,11 @@ private func WardrobeTabsRedrawButtons(screen: ref<WardrobeScreenController>, se
     while columns <= WardrobeTabsConfig.MaxColumns() && WardrobeTabsConfig.ColumnButton(columns) < ArraySize(screen.m_wtButtons) {
         this.WardrobeTabsStyleButton(screen, WardrobeTabsConfig.ColumnButton(columns), columns == WardrobeTabsColumns());
         columns += 1;
+    }
+    let outfitColumns: Int32 = WardrobeTabsConfig.MinOutfitColumns();
+    while outfitColumns <= WardrobeTabsConfig.MaxOutfitColumns() && WardrobeTabsConfig.OutfitColumnButton(outfitColumns) < ArraySize(screen.m_wtButtons) {
+        this.WardrobeTabsStyleButton(screen, WardrobeTabsConfig.OutfitColumnButton(outfitColumns), outfitColumns == WardrobeTabsOutfitColumns());
+        outfitColumns += 1;
     }
 }
 
@@ -4452,6 +4857,7 @@ protected cb func OnWardrobeTabsWatch(proxy: ref<inkAnimProxy>) -> Bool {
             }
         }
         WardrobeTabsRefreshEquipped(screen);
+        this.WardrobeTabsMarkPackHidden(screen);
         // Recounted on the redraw below if the PACK list is open, else when it next opens.
         screen.m_wtPackCounted = false;
         if this.WardrobeTabsFiltering(screen) {
@@ -4472,7 +4878,7 @@ protected cb func OnWardrobeTabsWatch(proxy: ref<inkAnimProxy>) -> Bool {
 @addMethod(inkPreviewGameController)
 private func WardrobeTabsToggleNewOnly(screen: ref<WardrobeScreenController>) -> Void {
     let newItems: array<TweakDBID> = screen.m_outfitSystem.m_wtNewItems;
-    if !screen.m_wtNewOnly && ArraySize(newItems) == 0 {
+    if !screen.m_wtNewOnly && this.WardrobeTabsVisibleNew(screen) == 0 {
         return;
     }
     screen.m_wtNewOnly = !screen.m_wtNewOnly;
@@ -4508,7 +4914,8 @@ private func WardrobeTabsFilterChanged(screen: ref<WardrobeScreenController>) ->
     this.WardrobeTabsUpdateNewSlots(screen);
     let view: ref<ViewManager> = this.WardrobeTabsView();
     let selected: Int32 = this.WardrobeTabsSlotIndex(screen, view.m_wtSlot);
-    if this.WardrobeTabsFiltering(screen) && (selected < 0 || screen.m_wtMatches[selected] == 0) {
+    // Hidden packs can empty a slot without any filter (m_wtMatches holds its shown items then).
+    if (this.WardrobeTabsFiltering(screen) || this.WardrobeTabsPacks().Hiding()) && (selected < 0 || screen.m_wtMatches[selected] == 0) {
         let index: Int32 = 0;
         while index < ArraySize(screen.m_wtMatches) && screen.m_wtMatches[index] == 0 {
             index += 1;
@@ -4689,6 +5096,31 @@ protected cb func OnWardrobeButtonClick(evt: ref<inkPointerEvent>) -> Bool {
     } else if button == WardrobeTabsConfig.PackButton() {
         screen.m_wtPackOpen = !screen.m_wtPackOpen;
         screen.m_wtPackScroll = -1;
+        if screen.m_wtPackHide {
+            // Closed (or opened again after OUTFITS) in HIDE PACKS mode: the mode ends.
+            this.WardrobeTabsEndPackHide(screen);
+        } else {
+            this.WardrobeTabsRedraw(screen);
+        }
+    } else if button == WardrobeTabsConfig.PackHideButton() {
+        if screen.m_wtPackHide {
+            this.WardrobeTabsEndPackHide(screen);
+        } else {
+            screen.m_wtPackHide = true;
+            screen.m_wtPackRowsReady = false;
+            screen.m_wtPackScroll = 0;
+            this.WardrobeTabsRedraw(screen);
+        }
+    } else if button >= WardrobeTabsConfig.OutfitColumnButton(WardrobeTabsConfig.MinOutfitColumns()) && button <= WardrobeTabsConfig.OutfitColumnButton(WardrobeTabsConfig.MaxOutfitColumns()) {
+        let outfitColumns: Int32 = WardrobeTabsConfig.MinOutfitColumns() + button - WardrobeTabsConfig.OutfitColumnButton(WardrobeTabsConfig.MinOutfitColumns());
+        if outfitColumns != WardrobeTabsOutfitColumns() {
+            // WardrobeTabsShowOutfits makes the cells anew at the new size.
+            screen.m_outfitSystem.m_wtOutfitColumns = outfitColumns;
+            WardrobeTabsDebug("Outfit columns: " + ToString(outfitColumns));
+            screen.m_wtOutfitScroll = 0.0;
+            this.WardrobeTabsShowOutfits(screen);
+            this.WardrobeTabsStyleOutfits(screen);
+        }
         this.WardrobeTabsRedraw(screen);
     } else if button == WardrobeTabsConfig.SortButton() {
         screen.m_outfitSystem.m_wtOutfitSort = (screen.m_outfitSystem.m_wtOutfitSort + 1) % 3;
@@ -4722,11 +5154,26 @@ protected cb func OnWardrobeButtonClick(evt: ref<inkPointerEvent>) -> Bool {
         let row: Int32 = screen.m_wtPackScroll + button - WardrobeTabsConfig.PackButton() - 1;
         let packs: ref<WardrobeTabsPackList> = this.WardrobeTabsPacks();
         let choice: Int32 = row < ArraySize(screen.m_wtPackRowChoice) ? screen.m_wtPackRowChoice[row] : 0;
+        if screen.m_wtPackHide {
+            // HIDE PACKS mode: the row's pack is hidden or shown; the grid follows on DONE.
+            if choice >= 2 && choice - 2 < ArraySize(packs.packs) {
+                if packs.SetHidden(choice - 2, !packs.packs[choice - 2].hidden) {
+                    WardrobeTabsSavePackTicks(screen.m_outfitSystem, packs);
+                }
+                WardrobeTabsSavePackHidden(screen.m_outfitSystem, packs);
+                screen.m_wtPackHideDirty = true;
+                screen.m_wtPackRowsReady = false;
+                WardrobeTabsDebug("Pack " + packs.packs[choice - 2].name + (packs.packs[choice - 2].hidden ? " hidden" : " shown"));
+            }
+            this.WardrobeTabsRedraw(screen);
+            return true;
+        }
         if choice == 0 {
             screen.m_wtPackOpen = false;
         }
         if choice != 0 || packs.selected != 0 {
             packs.Toggle(choice);
+            WardrobeTabsSavePackTicks(screen.m_outfitSystem, packs);
             WardrobeTabsDebug("Pack filter: " + this.WardrobeTabsPackFilterName() + (choice == 0 ? "" : " (" + this.WardrobeTabsPackChoiceName(choice) + (packs.IsSelected(choice) ? " on)" : " off)")));
             this.WardrobeTabsFilterChanged(screen);
         } else {

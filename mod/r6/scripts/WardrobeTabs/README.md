@@ -78,9 +78,11 @@ The bar covers the bottom of the grid; the grid gets as much extra scroll room.
 
 The outfits view has SAVE OUTFIT (Equipment-EX's own dialog), NO OUTFIT (lit
 while no outfit is worn), SORT (A-Z, newest, oldest; saved with the game) and its own search box in the drawer header, and the
-saved outfits as a four-column grid (across the slot sidebar's column too): name, item count, the
+saved outfits as a grid of one to four columns (the 1 2 3 4 buttons where the wardrobe has 4 5 6 7;
+four unless picked, saved with the game; across the slot sidebar's column too): name, item count, the
 playtime it was created at (Equipment-EX's stamp; UPDATE keeps it), a row of item icons (head
-to toe, up to seven, the last reading +N), a cyan bar and WEARING on
+to toe, the last reading +N; seven at 46 px with four columns, 7 at 60, 9 at 80 and 15 at 100 px
+with three, two and one, in cells 396, 533, 808 and 1632 wide), a cyan bar and WEARING on
 the worn one. Clicking a cell wears the outfit; Equipment-EX's delete key asks to
 delete it. The star at the top right of each cell marks a favourite; favourites come
 first, each group in the SORT order. Favourites are saved with the game.
@@ -121,11 +123,23 @@ The grid switches at once and the choice is saved with the game.
 
 ## Settings
 
-With Mod Settings installed, Settings > Mods > Wardrobe UI Improvements has two switches, both
-on by default: "Preview items on hover" (off: resting on a card still clears its NEW
-tag but tries nothing on) and "Move camera to the selected area" (off: the camera
-only moves with Equipment-EX's wheel zoom). Changes apply the next time the
-wardrobe opens. Without Mod Settings both stay on.
+With Mod Settings installed, Settings > Mods > Wardrobe UI Improvements has three switches:
+"Preview items on hover" (on; off: resting on a card still clears its NEW
+tag but tries nothing on), "Move camera to the selected area" (on; off: the camera
+only moves with Equipment-EX's wheel zoom) and "Hide base-game items" (off; on: no
+BASE GAME row in the PACK list and no base-game items in the grid). Changes apply the
+next time the wardrobe opens. Without Mod Settings the first two stay on and the third off.
+
+## Packs: remembered ticks, the X, hidden packs
+
+The ticked packs are saved with the game (by pack prefix) and back in place before the
+first grid fill of a session. An X at the right end of the PACK button, shown while a
+pack is ticked, unticks them all. HIDE PACKS below the PACK list's rows switches the
+list to a mode that lists every pack with owned items: a click hides or shows a pack
+(HIDDEN where its count was), DONE or PACK leaves the mode and refills the grid once
+if something changed. A hidden pack has no row in the normal list, loses its tick, and
+its items are out of the grid, the counts, the search and the NEW dots; worn items stay
+in the body column. Hidden packs are saved with the game.
 
 ## Texts
 

@@ -32,6 +32,9 @@ public class WardrobeTabsLocPackage extends WardrobeTabsLocPackageBase {
             "Pack-All",
             "Pack-BaseGame",
             "Pack-Several",
+            "Pack-Hide",
+            "Pack-Done",
+            "Pack-Hidden",
             "Count-Items-One",
             "Count-Items-Many",
             "Count-Match",
@@ -68,7 +71,9 @@ public class WardrobeTabsLocPackage extends WardrobeTabsLocPackageBase {
             "Settings-HoverTryOn",
             "Settings-HoverTryOn-Desc",
             "Settings-AreaCamera",
-            "Settings-AreaCamera-Desc"
+            "Settings-AreaCamera-Desc",
+            "Settings-HideBaseGame",
+            "Settings-HideBaseGame-Desc"
         ];
         return names;
     }
@@ -93,6 +98,9 @@ public class WardrobeTabsLocPackage extends WardrobeTabsLocPackageBase {
         this.Text("WUI-Pack-All", "ALL");
         this.Text("WUI-Pack-BaseGame", "BASE GAME");
         this.Text("WUI-Pack-Several", "{0} SELECTED");
+        this.Text("WUI-Pack-Hide", "HIDE PACKS");
+        this.Text("WUI-Pack-Done", "DONE");
+        this.Text("WUI-Pack-Hidden", "HIDDEN");
         this.Text("WUI-Count-Items-One", "{0} ITEM");
         this.Text("WUI-Count-Items-Many", "{0} ITEMS");
         this.Text("WUI-Count-Match", "{0} MATCH");
@@ -130,6 +138,8 @@ public class WardrobeTabsLocPackage extends WardrobeTabsLocPackageBase {
         this.Text("WUI-Settings-HoverTryOn-Desc", "Resting the cursor on an item card puts it on V in the preview until the cursor moves off.");
         this.Text("WUI-Settings-AreaCamera", "Move camera to the selected area");
         this.Text("WUI-Settings-AreaCamera-Desc", "Picking HEAD, BODY, ARMS, LEGS or FEET frames that part of V; OUTFITS shows the whole body.");
+        this.Text("WUI-Settings-HideBaseGame", "Hide base-game items");
+        this.Text("WUI-Settings-HideBaseGame-Desc", "Removes BASE GAME from the PACK list and base-game items from the item grid. To hide other packs, use HIDE PACKS at the bottom of the PACK list.");
     }
 
     protected func DefineArAr() {
@@ -152,6 +162,9 @@ public class WardrobeTabsLocPackage extends WardrobeTabsLocPackageBase {
         this.Text("WUI-Pack-All", "الكل");
         this.Text("WUI-Pack-BaseGame", "اللعبة الأساسية");
         this.Text("WUI-Pack-Several", "{0} محددة");
+        this.Text("WUI-Pack-Hide", "إخفاء الحزم");
+        this.Text("WUI-Pack-Done", "تم");
+        this.Text("WUI-Pack-Hidden", "مخفية");
         this.Text("WUI-Count-Items-One", "العناصر: {0}");
         this.Text("WUI-Count-Items-Many", "العناصر: {0}");
         this.Text("WUI-Count-Match", "المطابقة: {0}");
@@ -188,6 +201,8 @@ public class WardrobeTabsLocPackage extends WardrobeTabsLocPackageBase {
         this.Text("WUI-Settings-HoverTryOn-Desc", "إبقاء المؤشر على بطاقة عنصر يُلبسه لـ V في المعاينة حتى يبتعد المؤشر عنها.");
         this.Text("WUI-Settings-AreaCamera", "تحريك الكاميرا إلى المنطقة المحددة");
         this.Text("WUI-Settings-AreaCamera-Desc", "اختيار الرأس أو الجسم أو الذراعان أو الساقان أو القدمان يضع ذلك الجزء من V في الإطار؛ وتعرض الأزياء الجسم كاملاً.");
+        this.Text("WUI-Settings-HideBaseGame", "إخفاء عناصر اللعبة الأساسية");
+        this.Text("WUI-Settings-HideBaseGame-Desc", "يزيل اللعبة الأساسية من قائمة الحزم ويخفي عناصرها من الشبكة. لإخفاء حزم أخرى استخدم إخفاء الحزم أسفل قائمة الحزم.");
     }
 
     protected func DefineCzCz() {
@@ -210,6 +225,9 @@ public class WardrobeTabsLocPackage extends WardrobeTabsLocPackageBase {
         this.Text("WUI-Pack-All", "VŠE");
         this.Text("WUI-Pack-BaseGame", "ZÁKLADNÍ HRA");
         this.Text("WUI-Pack-Several", "VYBRÁNO: {0}");
+        this.Text("WUI-Pack-Hide", "SKRÝT BALÍKY");
+        this.Text("WUI-Pack-Done", "HOTOVO");
+        this.Text("WUI-Pack-Hidden", "SKRYTO");
         this.Text("WUI-Count-Items-One", "{0} PŘEDMĚT");
         this.Text("WUI-Count-Items-Many", "PŘEDMĚTY: {0}");
         this.Text("WUI-Count-Match", "SHODY: {0}");
@@ -246,6 +264,8 @@ public class WardrobeTabsLocPackage extends WardrobeTabsLocPackageBase {
         this.Text("WUI-Settings-HoverTryOn-Desc", "Když kurzor spočine na kartě předmětu, V si ho v náhledu oblékne, dokud kurzor z karty neodjede.");
         this.Text("WUI-Settings-AreaCamera", "Zaměřit kameru na vybranou oblast");
         this.Text("WUI-Settings-AreaCamera-Desc", "Volba HLAVA, TĚLO, RUCE, NOHY nebo OBUV zabere danou část V; OBLEKY ukážou celé tělo.");
+        this.Text("WUI-Settings-HideBaseGame", "Skrýt předměty základní hry");
+        this.Text("WUI-Settings-HideBaseGame-Desc", "Odebere ZÁKLADNÍ HRU ze seznamu BALÍK a předměty základní hry z mřížky. Jiné balíky skryjete tlačítkem SKRÝT BALÍKY dole v seznamu BALÍK.");
     }
 
     protected func DefineDeDe() {
@@ -268,6 +288,9 @@ public class WardrobeTabsLocPackage extends WardrobeTabsLocPackageBase {
         this.Text("WUI-Pack-All", "ALLE");
         this.Text("WUI-Pack-BaseGame", "HAUPTSPIEL");
         this.Text("WUI-Pack-Several", "{0} AUSGEWÄHLT");
+        this.Text("WUI-Pack-Hide", "PAKETE AUSBLENDEN");
+        this.Text("WUI-Pack-Done", "FERTIG");
+        this.Text("WUI-Pack-Hidden", "AUSGEBLENDET");
         this.Text("WUI-Count-Items-One", "{0} GEGENSTAND");
         this.Text("WUI-Count-Items-Many", "{0} GEGENSTÄNDE");
         this.Text("WUI-Count-Match", "{0} TREFFER");
@@ -304,6 +327,8 @@ public class WardrobeTabsLocPackage extends WardrobeTabsLocPackageBase {
         this.Text("WUI-Settings-HoverTryOn-Desc", "Ruht der Mauszeiger auf einer Gegenstandskarte, trägt V den Gegenstand in der Vorschau, bis der Zeiger weiterbewegt wird.");
         this.Text("WUI-Settings-AreaCamera", "Kamera auf den gewählten Bereich richten");
         this.Text("WUI-Settings-AreaCamera-Desc", "Die Wahl von KOPF, KÖRPER, ARME, BEINE oder FÜSSE rückt diesen Teil von V ins Bild; OUTFITS zeigt den ganzen Körper.");
+        this.Text("WUI-Settings-HideBaseGame", "Gegenstände des Hauptspiels ausblenden");
+        this.Text("WUI-Settings-HideBaseGame-Desc", "Entfernt HAUPTSPIEL aus der PAKET-Liste und die Gegenstände des Hauptspiels aus dem Raster. Andere Pakete lassen sich mit PAKETE AUSBLENDEN unten in der PAKET-Liste ausblenden.");
     }
 
     protected func DefineEsEs() {
@@ -326,6 +351,9 @@ public class WardrobeTabsLocPackage extends WardrobeTabsLocPackageBase {
         this.Text("WUI-Pack-All", "TODOS");
         this.Text("WUI-Pack-BaseGame", "JUEGO BASE");
         this.Text("WUI-Pack-Several", "{0} SELECCIONADOS");
+        this.Text("WUI-Pack-Hide", "OCULTAR PACKS");
+        this.Text("WUI-Pack-Done", "LISTO");
+        this.Text("WUI-Pack-Hidden", "OCULTO");
         this.Text("WUI-Count-Items-One", "{0} OBJETO");
         this.Text("WUI-Count-Items-Many", "{0} OBJETOS");
         this.Text("WUI-Count-Match", "COINCIDENCIAS: {0}");
@@ -362,6 +390,8 @@ public class WardrobeTabsLocPackage extends WardrobeTabsLocPackageBase {
         this.Text("WUI-Settings-HoverTryOn-Desc", "Al dejar el cursor sobre la tarjeta de un objeto, V lo lleva puesto en la vista previa hasta que el cursor se aparta.");
         this.Text("WUI-Settings-AreaCamera", "Mover la cámara a la zona seleccionada");
         this.Text("WUI-Settings-AreaCamera-Desc", "Elegir CABEZA, CUERPO, BRAZOS, PIERNAS o PIES encuadra esa parte de V; ATUENDOS muestra el cuerpo entero.");
+        this.Text("WUI-Settings-HideBaseGame", "Ocultar objetos del juego base");
+        this.Text("WUI-Settings-HideBaseGame-Desc", "Quita JUEGO BASE de la lista PACK y los objetos del juego base de la cuadrícula. Para ocultar otros packs, usa OCULTAR PACKS al final de la lista PACK.");
     }
 
     protected func DefineEsMx() {
@@ -384,6 +414,9 @@ public class WardrobeTabsLocPackage extends WardrobeTabsLocPackageBase {
         this.Text("WUI-Pack-All", "TODOS");
         this.Text("WUI-Pack-BaseGame", "JUEGO BASE");
         this.Text("WUI-Pack-Several", "{0} SELECCIONADOS");
+        this.Text("WUI-Pack-Hide", "OCULTAR PACKS");
+        this.Text("WUI-Pack-Done", "LISTO");
+        this.Text("WUI-Pack-Hidden", "OCULTO");
         this.Text("WUI-Count-Items-One", "{0} OBJETO");
         this.Text("WUI-Count-Items-Many", "{0} OBJETOS");
         this.Text("WUI-Count-Match", "COINCIDENCIAS: {0}");
@@ -420,6 +453,8 @@ public class WardrobeTabsLocPackage extends WardrobeTabsLocPackageBase {
         this.Text("WUI-Settings-HoverTryOn-Desc", "Al dejar el cursor sobre la tarjeta de un objeto, V lo usa en la vista previa hasta que el cursor se retira.");
         this.Text("WUI-Settings-AreaCamera", "Mover la cámara a la zona seleccionada");
         this.Text("WUI-Settings-AreaCamera-Desc", "Elegir CABEZA, CUERPO, BRAZOS, PIERNAS o PIES encuadra esa parte de V; CONJUNTOS muestra el cuerpo completo.");
+        this.Text("WUI-Settings-HideBaseGame", "Ocultar objetos del juego base");
+        this.Text("WUI-Settings-HideBaseGame-Desc", "Quita JUEGO BASE de la lista PACK y los objetos del juego base de la cuadrícula. Para ocultar otros packs, usa OCULTAR PACKS al final de la lista PACK.");
     }
 
     protected func DefineFrFr() {
@@ -442,6 +477,9 @@ public class WardrobeTabsLocPackage extends WardrobeTabsLocPackageBase {
         this.Text("WUI-Pack-All", "TOUS");
         this.Text("WUI-Pack-BaseGame", "JEU DE BASE");
         this.Text("WUI-Pack-Several", "{0} SÉLECTIONNÉS");
+        this.Text("WUI-Pack-Hide", "MASQUER DES PACKS");
+        this.Text("WUI-Pack-Done", "TERMINÉ");
+        this.Text("WUI-Pack-Hidden", "MASQUÉ");
         this.Text("WUI-Count-Items-One", "{0} OBJET");
         this.Text("WUI-Count-Items-Many", "{0} OBJETS");
         this.Text("WUI-Count-Match", "RÉSULTATS : {0}");
@@ -478,6 +516,8 @@ public class WardrobeTabsLocPackage extends WardrobeTabsLocPackageBase {
         this.Text("WUI-Settings-HoverTryOn-Desc", "Laisser le curseur sur la carte d'un objet le fait porter à V dans l'aperçu jusqu'à ce que le curseur s'en éloigne.");
         this.Text("WUI-Settings-AreaCamera", "Cadrer la caméra sur la zone choisie");
         this.Text("WUI-Settings-AreaCamera-Desc", "Choisir TÊTE, CORPS, BRAS, JAMBES ou PIEDS cadre cette partie de V ; TENUES montre le corps entier.");
+        this.Text("WUI-Settings-HideBaseGame", "Masquer les objets du jeu de base");
+        this.Text("WUI-Settings-HideBaseGame-Desc", "Retire JEU DE BASE de la liste PACK et les objets du jeu de base de la grille. Pour masquer d'autres packs, utilisez MASQUER DES PACKS en bas de la liste PACK.");
     }
 
     protected func DefineHuHu() {
@@ -500,6 +540,9 @@ public class WardrobeTabsLocPackage extends WardrobeTabsLocPackageBase {
         this.Text("WUI-Pack-All", "MIND");
         this.Text("WUI-Pack-BaseGame", "ALAPJÁTÉK");
         this.Text("WUI-Pack-Several", "{0} KIVÁLASZTVA");
+        this.Text("WUI-Pack-Hide", "CSOMAGOK ELREJTÉSE");
+        this.Text("WUI-Pack-Done", "KÉSZ");
+        this.Text("WUI-Pack-Hidden", "REJTETT");
         this.Text("WUI-Count-Items-One", "{0} TÁRGY");
         this.Text("WUI-Count-Items-Many", "{0} TÁRGY");
         this.Text("WUI-Count-Match", "{0} TALÁLAT");
@@ -536,6 +579,8 @@ public class WardrobeTabsLocPackage extends WardrobeTabsLocPackageBase {
         this.Text("WUI-Settings-HoverTryOn-Desc", "Ha a kurzor egy tárgykártyán pihen, V az előnézetben felveszi a tárgyat, amíg a kurzor el nem mozdul róla.");
         this.Text("WUI-Settings-AreaCamera", "Kamera a kiválasztott testrészre");
         this.Text("WUI-Settings-AreaCamera-Desc", "A FEJ, TÖRZS, KAROK, LÁBAK vagy LÁBFEJ kiválasztása V adott részét mutatja; az ÖLTÖZÉKEK az egész testet.");
+        this.Text("WUI-Settings-HideBaseGame", "Alapjáték tárgyainak elrejtése");
+        this.Text("WUI-Settings-HideBaseGame-Desc", "Eltávolítja az ALAPJÁTÉK sort a CSOMAG listából és az alapjáték tárgyait a rácsból. Más csomagokat a CSOMAG lista alján lévő CSOMAGOK ELREJTÉSE gombbal rejthetsz el.");
     }
 
     protected func DefineItIt() {
@@ -558,6 +603,9 @@ public class WardrobeTabsLocPackage extends WardrobeTabsLocPackageBase {
         this.Text("WUI-Pack-All", "TUTTI");
         this.Text("WUI-Pack-BaseGame", "GIOCO BASE");
         this.Text("WUI-Pack-Several", "{0} SELEZIONATI");
+        this.Text("WUI-Pack-Hide", "NASCONDI PACK");
+        this.Text("WUI-Pack-Done", "FATTO");
+        this.Text("WUI-Pack-Hidden", "NASCOSTO");
         this.Text("WUI-Count-Items-One", "{0} OGGETTO");
         this.Text("WUI-Count-Items-Many", "{0} OGGETTI");
         this.Text("WUI-Count-Match", "RISULTATI: {0}");
@@ -594,6 +642,8 @@ public class WardrobeTabsLocPackage extends WardrobeTabsLocPackageBase {
         this.Text("WUI-Settings-HoverTryOn-Desc", "Lasciando il cursore su una scheda oggetto, V lo indossa nell'anteprima finché il cursore non si sposta.");
         this.Text("WUI-Settings-AreaCamera", "Sposta la visuale sulla zona selezionata");
         this.Text("WUI-Settings-AreaCamera-Desc", "Scegliere TESTA, CORPO, BRACCIA, GAMBE o PIEDI inquadra quella parte di V; ABITI mostra il corpo intero.");
+        this.Text("WUI-Settings-HideBaseGame", "Nascondi gli oggetti del gioco base");
+        this.Text("WUI-Settings-HideBaseGame-Desc", "Rimuove GIOCO BASE dall'elenco PACK e gli oggetti del gioco base dalla griglia. Per nascondere altri pack, usa NASCONDI PACK in fondo all'elenco PACK.");
     }
 
     protected func DefineJpJp() {
@@ -616,6 +666,9 @@ public class WardrobeTabsLocPackage extends WardrobeTabsLocPackageBase {
         this.Text("WUI-Pack-All", "すべて");
         this.Text("WUI-Pack-BaseGame", "本編");
         this.Text("WUI-Pack-Several", "{0}件選択中");
+        this.Text("WUI-Pack-Hide", "パックを非表示");
+        this.Text("WUI-Pack-Done", "完了");
+        this.Text("WUI-Pack-Hidden", "非表示");
         this.Text("WUI-Count-Items-One", "アイテム{0}点");
         this.Text("WUI-Count-Items-Many", "アイテム{0}点");
         this.Text("WUI-Count-Match", "{0}件一致");
@@ -652,6 +705,8 @@ public class WardrobeTabsLocPackage extends WardrobeTabsLocPackageBase {
         this.Text("WUI-Settings-HoverTryOn-Desc", "アイテムカードにカーソルを合わせると、カーソルが離れるまでプレビューのVにそのアイテムを着せる。");
         this.Text("WUI-Settings-AreaCamera", "選択した部位にカメラを移動");
         this.Text("WUI-Settings-AreaCamera-Desc", "頭部、胴体、腕、脚部、足元を選ぶとVのその部分を映す。コーデでは全身を表示。");
+        this.Text("WUI-Settings-HideBaseGame", "本編のアイテムを非表示");
+        this.Text("WUI-Settings-HideBaseGame-Desc", "パック一覧から本編を外し、本編のアイテムをグリッドに表示しません。他のパックは、パック一覧の下にある「パックを非表示」で隠せます。");
     }
 
     protected func DefineKrKr() {
@@ -674,6 +729,9 @@ public class WardrobeTabsLocPackage extends WardrobeTabsLocPackageBase {
         this.Text("WUI-Pack-All", "전체");
         this.Text("WUI-Pack-BaseGame", "기본 게임");
         this.Text("WUI-Pack-Several", "{0}개 선택됨");
+        this.Text("WUI-Pack-Hide", "팩 숨기기");
+        this.Text("WUI-Pack-Done", "완료");
+        this.Text("WUI-Pack-Hidden", "숨김");
         this.Text("WUI-Count-Items-One", "아이템 {0}개");
         this.Text("WUI-Count-Items-Many", "아이템 {0}개");
         this.Text("WUI-Count-Match", "{0}개 일치");
@@ -710,6 +768,8 @@ public class WardrobeTabsLocPackage extends WardrobeTabsLocPackageBase {
         this.Text("WUI-Settings-HoverTryOn-Desc", "아이템 카드에 커서를 올려 두면 커서가 벗어날 때까지 미리 보기의 V에게 해당 아이템을 입힙니다.");
         this.Text("WUI-Settings-AreaCamera", "선택한 부위로 카메라 이동");
         this.Text("WUI-Settings-AreaCamera-Desc", "머리, 몸통, 팔, 다리, 발을 선택하면 V의 해당 부위를 비추고, 복장에서는 전신을 보여 줍니다.");
+        this.Text("WUI-Settings-HideBaseGame", "기본 게임 아이템 숨기기");
+        this.Text("WUI-Settings-HideBaseGame-Desc", "팩 목록에서 기본 게임을 빼고 기본 게임 아이템을 격자에 표시하지 않습니다. 다른 팩은 팩 목록 아래의 '팩 숨기기'로 숨길 수 있습니다.");
     }
 
     protected func DefinePlPl() {
@@ -732,6 +792,9 @@ public class WardrobeTabsLocPackage extends WardrobeTabsLocPackageBase {
         this.Text("WUI-Pack-All", "WSZYSTKIE");
         this.Text("WUI-Pack-BaseGame", "GRA BAZOWA");
         this.Text("WUI-Pack-Several", "WYBRANO: {0}");
+        this.Text("WUI-Pack-Hide", "UKRYJ PAKIETY");
+        this.Text("WUI-Pack-Done", "GOTOWE");
+        this.Text("WUI-Pack-Hidden", "UKRYTY");
         this.Text("WUI-Count-Items-One", "{0} PRZEDMIOT");
         this.Text("WUI-Count-Items-Many", "PRZEDMIOTY: {0}");
         this.Text("WUI-Count-Match", "PASUJĄCE: {0}");
@@ -768,6 +831,8 @@ public class WardrobeTabsLocPackage extends WardrobeTabsLocPackageBase {
         this.Text("WUI-Settings-HoverTryOn-Desc", "Gdy kursor zatrzyma się na karcie przedmiotu, V zakłada go w podglądzie, dopóki kursor z niej nie zjedzie.");
         this.Text("WUI-Settings-AreaCamera", "Kamera na wybraną część ciała");
         this.Text("WUI-Settings-AreaCamera-Desc", "Wybranie GŁOWA, TUŁÓW, RĘCE, NOGI lub STOPY kadruje tę część V; STROJE pokazują całą postać.");
+        this.Text("WUI-Settings-HideBaseGame", "Ukryj przedmioty z gry bazowej");
+        this.Text("WUI-Settings-HideBaseGame-Desc", "Usuwa GRĘ BAZOWĄ z listy PAKIET i przedmioty z gry bazowej z siatki. Inne pakiety ukryjesz przyciskiem UKRYJ PAKIETY na dole listy PAKIET.");
     }
 
     protected func DefinePtBr() {
@@ -790,6 +855,9 @@ public class WardrobeTabsLocPackage extends WardrobeTabsLocPackageBase {
         this.Text("WUI-Pack-All", "TODOS");
         this.Text("WUI-Pack-BaseGame", "JOGO BASE");
         this.Text("WUI-Pack-Several", "{0} SELECIONADOS");
+        this.Text("WUI-Pack-Hide", "OCULTAR PACKS");
+        this.Text("WUI-Pack-Done", "PRONTO");
+        this.Text("WUI-Pack-Hidden", "OCULTO");
         this.Text("WUI-Count-Items-One", "{0} ITEM");
         this.Text("WUI-Count-Items-Many", "{0} ITENS");
         this.Text("WUI-Count-Match", "RESULTADOS: {0}");
@@ -826,6 +894,8 @@ public class WardrobeTabsLocPackage extends WardrobeTabsLocPackageBase {
         this.Text("WUI-Settings-HoverTryOn-Desc", "Deixar o cursor sobre o cartão de um item faz V vesti-lo na prévia até o cursor sair.");
         this.Text("WUI-Settings-AreaCamera", "Mover a câmera para a área selecionada");
         this.Text("WUI-Settings-AreaCamera-Desc", "Escolher CABEÇA, CORPO, BRAÇOS, PERNAS ou PÉS enquadra essa parte de V; TRAJES mostra o corpo inteiro.");
+        this.Text("WUI-Settings-HideBaseGame", "Ocultar itens do jogo base");
+        this.Text("WUI-Settings-HideBaseGame-Desc", "Remove JOGO BASE da lista PACK e os itens do jogo base da grade. Para ocultar outros packs, use OCULTAR PACKS no fim da lista PACK.");
     }
 
     protected func DefineRuRu() {
@@ -848,6 +918,9 @@ public class WardrobeTabsLocPackage extends WardrobeTabsLocPackageBase {
         this.Text("WUI-Pack-All", "ВСЕ");
         this.Text("WUI-Pack-BaseGame", "ОСНОВНАЯ ИГРА");
         this.Text("WUI-Pack-Several", "ВЫБРАНО: {0}");
+        this.Text("WUI-Pack-Hide", "СКРЫТЬ ПАКИ");
+        this.Text("WUI-Pack-Done", "ГОТОВО");
+        this.Text("WUI-Pack-Hidden", "СКРЫТ");
         this.Text("WUI-Count-Items-One", "{0} ПРЕДМЕТ");
         this.Text("WUI-Count-Items-Many", "ПРЕДМЕТЫ: {0}");
         this.Text("WUI-Count-Match", "НАЙДЕНО: {0}");
@@ -884,6 +957,8 @@ public class WardrobeTabsLocPackage extends WardrobeTabsLocPackageBase {
         this.Text("WUI-Settings-HoverTryOn-Desc", "Если задержать курсор на карточке предмета, V примеряет его в окне предпросмотра, пока курсор не уйдёт с карточки.");
         this.Text("WUI-Settings-AreaCamera", "Наводить камеру на выбранную область");
         this.Text("WUI-Settings-AreaCamera-Desc", "При выборе ГОЛОВА, ТЕЛО, РУКИ, НОГИ или СТОПЫ в кадре оказывается эта часть V; НАРЯДЫ показывают всё тело.");
+        this.Text("WUI-Settings-HideBaseGame", "Скрыть предметы основной игры");
+        this.Text("WUI-Settings-HideBaseGame-Desc", "Убирает ОСНОВНУЮ ИГРУ из списка ПАК и предметы основной игры из сетки. Другие паки скрываются кнопкой СКРЫТЬ ПАКИ внизу списка ПАК.");
     }
 
     protected func DefineThTh() {
@@ -906,6 +981,9 @@ public class WardrobeTabsLocPackage extends WardrobeTabsLocPackageBase {
         this.Text("WUI-Pack-All", "ทั้งหมด");
         this.Text("WUI-Pack-BaseGame", "เกมหลัก");
         this.Text("WUI-Pack-Several", "เลือก {0} รายการ");
+        this.Text("WUI-Pack-Hide", "ซ่อนแพ็ก");
+        this.Text("WUI-Pack-Done", "เสร็จ");
+        this.Text("WUI-Pack-Hidden", "ซ่อนอยู่");
         this.Text("WUI-Count-Items-One", "{0} ชิ้น");
         this.Text("WUI-Count-Items-Many", "{0} ชิ้น");
         this.Text("WUI-Count-Match", "ตรงกัน {0}");
@@ -942,6 +1020,8 @@ public class WardrobeTabsLocPackage extends WardrobeTabsLocPackageBase {
         this.Text("WUI-Settings-HoverTryOn-Desc", "เมื่อวางเคอร์เซอร์ค้างไว้บนการ์ดไอเท็ม V จะสวมไอเท็มนั้นในภาพตัวอย่างจนกว่าเคอร์เซอร์จะเลื่อนออก");
         this.Text("WUI-Settings-AreaCamera", "เลื่อนกล้องไปยังส่วนที่เลือก");
         this.Text("WUI-Settings-AreaCamera-Desc", "การเลือก ศีรษะ ลำตัว แขน ขา หรือ เท้า จะจัดกล้องไปที่ส่วนนั้นของ V ส่วน ชุด จะแสดงทั้งตัว");
+        this.Text("WUI-Settings-HideBaseGame", "ซ่อนไอเทมของเกมหลัก");
+        this.Text("WUI-Settings-HideBaseGame-Desc", "นำเกมหลักออกจากรายการแพ็ก และซ่อนไอเทมของเกมหลักจากตาราง หากต้องการซ่อนแพ็กอื่น ให้ใช้ ซ่อนแพ็ก ที่ด้านล่างของรายการแพ็ก");
     }
 
     protected func DefineTrTr() {
@@ -964,6 +1044,9 @@ public class WardrobeTabsLocPackage extends WardrobeTabsLocPackageBase {
         this.Text("WUI-Pack-All", "TÜMÜ");
         this.Text("WUI-Pack-BaseGame", "ANA OYUN");
         this.Text("WUI-Pack-Several", "{0} SEÇİLDİ");
+        this.Text("WUI-Pack-Hide", "PAKETLERİ GİZLE");
+        this.Text("WUI-Pack-Done", "TAMAM");
+        this.Text("WUI-Pack-Hidden", "GİZLİ");
         this.Text("WUI-Count-Items-One", "{0} EŞYA");
         this.Text("WUI-Count-Items-Many", "{0} EŞYA");
         this.Text("WUI-Count-Match", "{0} EŞLEŞME");
@@ -1000,6 +1083,8 @@ public class WardrobeTabsLocPackage extends WardrobeTabsLocPackageBase {
         this.Text("WUI-Settings-HoverTryOn-Desc", "İmleç bir eşya kartında durduğunda, imleç karttan ayrılana kadar eşya önizlemede V'nin üzerinde gösterilir.");
         this.Text("WUI-Settings-AreaCamera", "Kamerayı seçilen bölgeye taşı");
         this.Text("WUI-Settings-AreaCamera-Desc", "BAŞ, GÖVDE, KOL, BACAK veya AYAK seçmek V'nin o kısmını kadraja alır; KIYAFETLER tüm vücudu gösterir.");
+        this.Text("WUI-Settings-HideBaseGame", "Ana oyun eşyalarını gizle");
+        this.Text("WUI-Settings-HideBaseGame-Desc", "ANA OYUN satırını PAKET listesinden, ana oyun eşyalarını da ızgaradan kaldırır. Diğer paketleri gizlemek için PAKET listesinin altındaki PAKETLERİ GİZLE düğmesini kullanın.");
     }
 
     protected func DefineUaUa() {
@@ -1022,6 +1107,9 @@ public class WardrobeTabsLocPackage extends WardrobeTabsLocPackageBase {
         this.Text("WUI-Pack-All", "ВСІ");
         this.Text("WUI-Pack-BaseGame", "ОСНОВНА ГРА");
         this.Text("WUI-Pack-Several", "ВИБРАНО: {0}");
+        this.Text("WUI-Pack-Hide", "ПРИХОВАТИ ПАКИ");
+        this.Text("WUI-Pack-Done", "ГОТОВО");
+        this.Text("WUI-Pack-Hidden", "ПРИХОВАНО");
         this.Text("WUI-Count-Items-One", "{0} ПРЕДМЕТ");
         this.Text("WUI-Count-Items-Many", "ПРЕДМЕТИ: {0}");
         this.Text("WUI-Count-Match", "ЗНАЙДЕНО: {0}");
@@ -1058,6 +1146,8 @@ public class WardrobeTabsLocPackage extends WardrobeTabsLocPackageBase {
         this.Text("WUI-Settings-HoverTryOn-Desc", "Якщо затримати курсор на картці предмета, V приміряє його в попередньому перегляді, доки курсор не залишить картку.");
         this.Text("WUI-Settings-AreaCamera", "Наводити камеру на вибрану ділянку");
         this.Text("WUI-Settings-AreaCamera-Desc", "Вибір ГОЛОВА, ТІЛО, РУКИ, НОГИ або СТОПИ показує в кадрі цю частину V; у ВБРАННІ видно все тіло.");
+        this.Text("WUI-Settings-HideBaseGame", "Приховати предмети основної гри");
+        this.Text("WUI-Settings-HideBaseGame-Desc", "Прибирає ОСНОВНУ ГРУ зі списку ПАК і предмети основної гри із сітки. Інші паки приховуються кнопкою ПРИХОВАТИ ПАКИ внизу списку ПАК.");
     }
 
     protected func DefineZhCn() {
@@ -1080,6 +1170,9 @@ public class WardrobeTabsLocPackage extends WardrobeTabsLocPackageBase {
         this.Text("WUI-Pack-All", "全部");
         this.Text("WUI-Pack-BaseGame", "原版游戏");
         this.Text("WUI-Pack-Several", "已选 {0} 个");
+        this.Text("WUI-Pack-Hide", "隐藏包");
+        this.Text("WUI-Pack-Done", "完成");
+        this.Text("WUI-Pack-Hidden", "已隐藏");
         this.Text("WUI-Count-Items-One", "{0} 件物品");
         this.Text("WUI-Count-Items-Many", "{0} 件物品");
         this.Text("WUI-Count-Match", "{0} 个匹配");
@@ -1116,6 +1209,8 @@ public class WardrobeTabsLocPackage extends WardrobeTabsLocPackageBase {
         this.Text("WUI-Settings-HoverTryOn-Desc", "将光标停留在物品卡片上，预览中的 V 会穿上该物品，直到光标移开。");
         this.Text("WUI-Settings-AreaCamera", "将镜头移至所选部位");
         this.Text("WUI-Settings-AreaCamera-Desc", "选择头部、躯干、手臂、腿部或脚部时，镜头会对准 V 的相应部位；着装界面显示全身。");
+        this.Text("WUI-Settings-HideBaseGame", "隐藏原版游戏物品");
+        this.Text("WUI-Settings-HideBaseGame-Desc", "从包列表中移除原版游戏，并在物品网格中隐藏原版游戏物品。要隐藏其他包，请使用包列表底部的“隐藏包”。");
     }
 
     protected func DefineZhTw() {
@@ -1138,6 +1233,9 @@ public class WardrobeTabsLocPackage extends WardrobeTabsLocPackageBase {
         this.Text("WUI-Pack-All", "全部");
         this.Text("WUI-Pack-BaseGame", "原版遊戲");
         this.Text("WUI-Pack-Several", "已選 {0} 個");
+        this.Text("WUI-Pack-Hide", "隱藏包");
+        this.Text("WUI-Pack-Done", "完成");
+        this.Text("WUI-Pack-Hidden", "已隱藏");
         this.Text("WUI-Count-Items-One", "{0} 件物品");
         this.Text("WUI-Count-Items-Many", "{0} 件物品");
         this.Text("WUI-Count-Match", "{0} 個符合");
@@ -1174,6 +1272,8 @@ public class WardrobeTabsLocPackage extends WardrobeTabsLocPackageBase {
         this.Text("WUI-Settings-HoverTryOn-Desc", "將游標停在物品卡片上，預覽中的 V 會穿上該物品，直到游標移開。");
         this.Text("WUI-Settings-AreaCamera", "將相機移至所選部位");
         this.Text("WUI-Settings-AreaCamera-Desc", "選擇頭部、軀幹、手臂、腿部或腳部時，相機會對準 V 的該部位；服裝畫面則顯示全身。");
+        this.Text("WUI-Settings-HideBaseGame", "隱藏原版遊戲物品");
+        this.Text("WUI-Settings-HideBaseGame-Desc", "從包清單中移除原版遊戲，並在物品格中隱藏原版遊戲物品。要隱藏其他包，請使用包清單底部的「隱藏包」。");
     }
 
     // A shipped language's texts, put over English (an alias uses its target's).

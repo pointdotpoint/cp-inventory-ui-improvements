@@ -28,6 +28,9 @@ WUI_Loc.ua-ua.Header-Pack: "ПАК: {0}"
 WUI_Loc.ua-ua.Pack-All: "ВСІ"
 WUI_Loc.ua-ua.Pack-BaseGame: "ОСНОВНА ГРА"
 WUI_Loc.ua-ua.Pack-Several: "ВИБРАНО: {0}"
+WUI_Loc.ua-ua.Pack-Hide: "ПРИХОВАТИ ПАКИ"
+WUI_Loc.ua-ua.Pack-Done: "ГОТОВО"
+WUI_Loc.ua-ua.Pack-Hidden: "ПРИХОВАНО"
 
 # Drawer header subtitle.
 WUI_Loc.ua-ua.Count-Items-One: "{0} ПРЕДМЕТ"
@@ -78,3 +81,5 @@ WUI_Loc.ua-ua.Settings-HoverTryOn: "Приміряти предмети при �
 WUI_Loc.ua-ua.Settings-HoverTryOn-Desc: "Якщо затримати курсор на картці предмета, V приміряє його в попередньому перегляді, доки курсор не залишить картку."
 WUI_Loc.ua-ua.Settings-AreaCamera: "Наводити камеру на вибрану ділянку"
 WUI_Loc.ua-ua.Settings-AreaCamera-Desc: "Вибір ГОЛОВА, ТІЛО, РУКИ, НОГИ або СТОПИ показує в кадрі цю частину V; у ВБРАННІ видно все тіло."
+WUI_Loc.ua-ua.Settings-HideBaseGame: "Приховати предмети основної гри"
+WUI_Loc.ua-ua.Settings-HideBaseGame-Desc: "Прибирає ОСНОВНУ ГРУ зі списку ПАК і предмети основної гри із сітки. Інші паки приховуються кнопкою ПРИХОВАТИ ПАКИ внизу списку ПАК."

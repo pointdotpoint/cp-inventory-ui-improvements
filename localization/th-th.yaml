@@ -28,6 +28,9 @@ WUI_Loc.th-th.Header-Pack: "แพ็ก: {0}"
 WUI_Loc.th-th.Pack-All: "ทั้งหมด"
 WUI_Loc.th-th.Pack-BaseGame: "เกมหลัก"
 WUI_Loc.th-th.Pack-Several: "เลือก {0} รายการ"
+WUI_Loc.th-th.Pack-Hide: "ซ่อนแพ็ก"
+WUI_Loc.th-th.Pack-Done: "เสร็จ"
+WUI_Loc.th-th.Pack-Hidden: "ซ่อนอยู่"
 
 # Drawer header subtitle.
 WUI_Loc.th-th.Count-Items-One: "{0} ชิ้น"
@@ -78,3 +81,5 @@ WUI_Loc.th-th.Settings-HoverTryOn: "ลองไอเท็มเมื่อ�
 WUI_Loc.th-th.Settings-HoverTryOn-Desc: "เมื่อวางเคอร์เซอร์ค้างไว้บนการ์ดไอเท็ม V จะสวมไอเท็มนั้นในภาพตัวอย่างจนกว่าเคอร์เซอร์จะเลื่อนออก"
 WUI_Loc.th-th.Settings-AreaCamera: "เลื่อนกล้องไปยังส่วนที่เลือก"
 WUI_Loc.th-th.Settings-AreaCamera-Desc: "การเลือก ศีรษะ ลำตัว แขน ขา หรือ เท้า จะจัดกล้องไปที่ส่วนนั้นของ V ส่วน ชุด จะแสดงทั้งตัว"
+WUI_Loc.th-th.Settings-HideBaseGame: "ซ่อนไอเทมของเกมหลัก"
+WUI_Loc.th-th.Settings-HideBaseGame-Desc: "นำเกมหลักออกจากรายการแพ็ก และซ่อนไอเทมของเกมหลักจากตาราง หากต้องการซ่อนแพ็กอื่น ให้ใช้ ซ่อนแพ็ก ที่ด้านล่างของรายการแพ็ก"

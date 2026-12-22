@@ -28,6 +28,9 @@ WUI_Loc.kr-kr.Header-Pack: "팩: {0}"
 WUI_Loc.kr-kr.Pack-All: "전체"
 WUI_Loc.kr-kr.Pack-BaseGame: "기본 게임"
 WUI_Loc.kr-kr.Pack-Several: "{0}개 선택됨"
+WUI_Loc.kr-kr.Pack-Hide: "팩 숨기기"
+WUI_Loc.kr-kr.Pack-Done: "완료"
+WUI_Loc.kr-kr.Pack-Hidden: "숨김"
 
 # Drawer header subtitle.
 WUI_Loc.kr-kr.Count-Items-One: "아이템 {0}개"
@@ -78,3 +81,5 @@ WUI_Loc.kr-kr.Settings-HoverTryOn: "마우스를 올리면 아이템 미리 보�
 WUI_Loc.kr-kr.Settings-HoverTryOn-Desc: "아이템 카드에 커서를 올려 두면 커서가 벗어날 때까지 미리 보기의 V에게 해당 아이템을 입힙니다."
 WUI_Loc.kr-kr.Settings-AreaCamera: "선택한 부위로 카메라 이동"
 WUI_Loc.kr-kr.Settings-AreaCamera-Desc: "머리, 몸통, 팔, 다리, 발을 선택하면 V의 해당 부위를 비추고, 복장에서는 전신을 보여 줍니다."
+WUI_Loc.kr-kr.Settings-HideBaseGame: "기본 게임 아이템 숨기기"
+WUI_Loc.kr-kr.Settings-HideBaseGame-Desc: "팩 목록에서 기본 게임을 빼고 기본 게임 아이템을 격자에 표시하지 않습니다. 다른 팩은 팩 목록 아래의 '팩 숨기기'로 숨길 수 있습니다."

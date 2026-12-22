@@ -28,6 +28,9 @@ WUI_Loc.ar-ar.Header-Pack: "الحزمة: {0}"
 WUI_Loc.ar-ar.Pack-All: "الكل"
 WUI_Loc.ar-ar.Pack-BaseGame: "اللعبة الأساسية"
 WUI_Loc.ar-ar.Pack-Several: "{0} محددة"
+WUI_Loc.ar-ar.Pack-Hide: "إخفاء الحزم"
+WUI_Loc.ar-ar.Pack-Done: "تم"
+WUI_Loc.ar-ar.Pack-Hidden: "مخفية"
 
 # Drawer header subtitle.
 WUI_Loc.ar-ar.Count-Items-One: "العناصر: {0}"
@@ -78,3 +81,5 @@ WUI_Loc.ar-ar.Settings-HoverTryOn: "معاينة العناصر عند التم�
 WUI_Loc.ar-ar.Settings-HoverTryOn-Desc: "إبقاء المؤشر على بطاقة عنصر يُلبسه لـ V في المعاينة حتى يبتعد المؤشر عنها."
 WUI_Loc.ar-ar.Settings-AreaCamera: "تحريك الكاميرا إلى المنطقة المحددة"
 WUI_Loc.ar-ar.Settings-AreaCamera-Desc: "اختيار الرأس أو الجسم أو الذراعان أو الساقان أو القدمان يضع ذلك الجزء من V في الإطار؛ وتعرض الأزياء الجسم كاملاً."
+WUI_Loc.ar-ar.Settings-HideBaseGame: "إخفاء عناصر اللعبة الأساسية"
+WUI_Loc.ar-ar.Settings-HideBaseGame-Desc: "يزيل اللعبة الأساسية من قائمة الحزم ويخفي عناصرها من الشبكة. لإخفاء حزم أخرى استخدم إخفاء الحزم أسفل قائمة الحزم."

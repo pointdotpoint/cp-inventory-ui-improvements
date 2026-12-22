@@ -19,9 +19,13 @@ A redesign of the Equipment-EX wardrobe screen for Cyberpunk 2077.
 - **NEW tags**: items V didn't own the last time you opened the wardrobe are marked NEW, and
   so are the slots, tabs and packs that hold them.
 - **Mod packs**: each card names the clothing mod its item comes from, and PACK filters the
-  grid by pack. Tick as many packs as you like in its list (ALL unticks them). Packs are
-  detected automatically.
-- **Outfits**: a four-column grid with item icons, search and favourites. Each outfit shows
+  grid by pack. Tick as many packs as you like in its list (ALL, or the X on the PACK button,
+  unticks them). Your ticks are remembered. Packs are detected automatically.
+- **Hide packs**: HIDE PACKS at the bottom of the PACK list hides the packs you never want to
+  see: no row in the list, no items in the grid. Click a pack to hide or show it, then DONE.
+  Base-game items are hidden with a switch in Mod Settings.
+- **Outfits**: a grid with item icons, search and favourites. The 1 2 3 4 buttons pick its
+  columns: fewer columns make bigger cells that show more of each outfit's items. Each outfit shows
   the playtime it was created at, and SORT orders them A-Z, newest or oldest first
   (favourites stay on top). After you change
   a saved look, UPDATE saves the change and REVERT puts the outfit back.
@@ -62,11 +66,12 @@ folder that holds `bin`, `archive` and `r6`). Open the wardrobe the way Equipmen
 
 ## Settings
 
-With Mod Settings installed, Settings > Mods > Wardrobe UI Improvements has two switches, both on by
-default:
+With Mod Settings installed, Settings > Mods > Wardrobe UI Improvements has three switches:
 
-- **Preview items on hover**
-- **Move camera to the selected area**
+- **Preview items on hover** (on by default)
+- **Move camera to the selected area** (on by default)
+- **Hide base-game items** (off by default): takes BASE GAME out of the PACK list and base-game
+  items out of the grid. Items V is wearing stay in the body column.
 
 Changes apply the next time the wardrobe opens.
 

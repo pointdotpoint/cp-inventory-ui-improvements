@@ -18,4 +18,13 @@ public class WardrobeTabsSettings {
     @runtimeProperty("ModSettings.displayName", "WUI-Settings-AreaCamera")
     @runtimeProperty("ModSettings.description", "WUI-Settings-AreaCamera-Desc")
     public let areaCamera: Bool = true;
+
+    // BASE GAME out of the PACK list and its items out of the grid. Other packs are hidden in the
+    // wardrobe itself (HIDE PACKS): Mod Settings cannot list packs found in game.
+    @runtimeProperty("ModSettings.mod", "WUI-Settings-Mod")
+    @runtimeProperty("ModSettings.category", "WUI-Settings-Category")
+    @runtimeProperty("ModSettings.category.order", "0")
+    @runtimeProperty("ModSettings.displayName", "WUI-Settings-HideBaseGame")
+    @runtimeProperty("ModSettings.description", "WUI-Settings-HideBaseGame-Desc")
+    public let hideBaseGame: Bool = false;
 }

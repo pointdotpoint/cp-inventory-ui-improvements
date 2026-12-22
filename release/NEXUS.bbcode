@@ -11,8 +11,9 @@ A redesign of the [url=https://www.nexusmods.com/cyberpunk2077/mods/6945]Equipme
 [*][b]Hover to try on[/b]: rest the cursor on a card for a moment and V wears it in the preview. Move away and the real look comes back. Click to equip.
 [*][b]Camera follows the area[/b]: HEAD, BODY, ARMS, LEGS and FEET each frame that part of V.
 [*][b]NEW tags[/b]: items V didn't own the last time you opened the wardrobe are marked NEW, and so are the slots and tabs that hold them. A tag clears once you hover over or equip the item.
-[*][b]Mod packs[/b]: each card names the clothing mod its item comes from, and PACK filters the grid by pack: tick as many packs as you like in its list (ALL unticks them). You can also search by pack name. Packs are detected automatically.
-[*][b]Outfits[/b]: a four-column grid with item icons, search and favourites. Each outfit shows the playtime it was created at, and SORT orders them A-Z, newest or oldest first. After you change a saved look, UPDATE saves the change and REVERT puts the outfit back. With WEAVE's outfit sync on, all your saves share one set of outfits: in an older save, check the name in the bar before you press UPDATE, because it can overwrite a newer version of that outfit.
+[*][b]Mod packs[/b]: each card names the clothing mod its item comes from, and PACK filters the grid by pack: tick as many packs as you like in its list (ALL, or the X on the PACK button, unticks them). Your ticks are remembered. You can also search by pack name. Packs are detected automatically.
+[*][b]Hide packs[/b]: HIDE PACKS at the bottom of the PACK list hides the packs you never want to see: no row in the list, no items in the grid. Base-game items are hidden with a switch in Mod Settings.
+[*][b]Outfits[/b]: a grid with item icons, search and favourites. Pick 1, 2, 3 or 4 columns: fewer columns make bigger cells that show more of each outfit's items. Each outfit shows the playtime it was created at, and SORT orders them A-Z, newest or oldest first. After you change a saved look, UPDATE saves the change and REVERT puts the outfit back. With WEAVE's outfit sync on, all your saves share one set of outfits: in an older save, check the name in the bar before you press UPDATE, because it can overwrite a newer version of that outfit.
 [*][b]EQUIPPED[/b] shows just what V is wearing, and [b]NEW[/b] just the items tagged NEW. While NEW is on, [b]CLEAR ALL[/b] below it removes every NEW tag at once.
 [*][b]Every game language[/b]: the labels follow the game's language, and you can change any label with a small TweakXL file (instructions in the README).
 [/list]
@@ -27,7 +28,7 @@ A redesign of the [url=https://www.nexusmods.com/cyberpunk2077/mods/6945]Equipme
 [*][url=https://www.nexusmods.com/cyberpunk2077/mods/4197]TweakXL[/url]
 [*][url=https://www.nexusmods.com/cyberpunk2077/mods/6945]Equipment-EX[/url]
 [/list]
-Optional: [url=https://www.nexusmods.com/cyberpunk2077/mods/4885]Mod Settings[/url], for the two switches below.
+Optional: [url=https://www.nexusmods.com/cyberpunk2077/mods/4885]Mod Settings[/url], for the three switches below.
 
 On game 2.31, use Equipment-EX 1.2.9 without WEAVE, or WEAVE 1.7.2 installed over Equipment-EX 1.2.10. Without WEAVE, Equipment-EX 1.2.10 and later need a newer game. Also use the RED4ext, Codeware, ArchiveXL and TweakXL versions made for 2.31, not the newest ones.
 
@@ -54,11 +55,19 @@ Changes apply the next time you open the wardrobe.
 [*]With thousands of clothing items, Equipment-EX takes several seconds to build its item list every time the wardrobe opens (about 6 seconds with 9,000 items in testing). With [url=https://www.nexusmods.com/cyberpunk2077/mods/28273]WEAVE[/url] the same wardrobe opens in about a second.
 [*]Translations other than English are machine translations. Corrections are welcome: post them in the comments or send the file.
 [*]Pack names come from item IDs. A pack the mod doesn't know shows as its ID prefix in capitals. If your favourite pack shows up under a cryptic name, tell me in the comments and I'll add its proper name.
-[*]Favourites, the outfit you last wore, NEW tags and the column choice are stored in your save. Saves made with the mod keep a little unused data after you uninstall it. This is harmless.
+[*]Favourites, the outfit you last wore, NEW tags, the column choices, the ticked packs and the hidden packs are stored in your save, so each save has its own. Saves made with the mod keep a little unused data after you uninstall it. This is harmless.
 [*]The mod hooks the wardrobe without replacing Equipment-EX's code, so Equipment-EX keeps working as usual. Your outfits are Equipment-EX's own outfits.
 [/list]
 
 [size=4][b]Changelog[/b][/size]
+[b]1.1.0[/b]
+[list]
+[*]New: hide packs you never use. HIDE PACKS at the bottom of the PACK list switches the list to a mode where a click hides or shows a pack; DONE applies it. A hidden pack has no row in the list and its items don't show in the grid. Items V is wearing stay in the body column.
+[*]New: "Hide base-game items" in Mod Settings does the same for base-game items.
+[*]New: the outfit grid has column buttons 1 2 3 4. Fewer columns make bigger cells with larger icons and more of each outfit's items.
+[*]New: the PACK filter is remembered. The packs you ticked are still ticked the next time you open the wardrobe or load the save.
+[*]New: an X on the PACK button unticks every pack in one click.
+[/list]
 [b]1.0.10[/b]
 [list]
 [*]Game 2.31 is supported, next to 2.5 and 2.51.
