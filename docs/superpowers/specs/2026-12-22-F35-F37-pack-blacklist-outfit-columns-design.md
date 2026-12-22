@@ -85,10 +85,14 @@ they would conflict in the same 200 lines and need three sets of game turns on t
   dimmed; a click hides or shows it. The footer reads DONE in this mode. DONE, PACK, or closing the list leaves
   the mode and refills the grid once.
 - **Effect** (`WardrobeTabsPackList.hidden` state: `baseHidden`, each pack's `hidden`, `hiddenCount`):
-  - Hidden items are flagged once, at the source: after each capture (and when the hidden set changes) one pass
-    sets `InventoryGridItemData.m_wtPackHidden` and a per-slot count, and only while something is hidden. Counts,
-    the grid fill (`WardrobeTabsApply`), `WardrobeTabsMatches` and the NEW dots read that flag: no pack lookup per
-    card or per redraw, and `WardrobeTabsFiltering` stays false, so the unfiltered fast paths are kept.
+  - Each item's flag (`InventoryGridItemData.m_wtPackHidden`) is worked out when first asked for and kept until the
+    hidden set changes (`m_wtPackStamp` against `hideVersion`, read through `WardrobeTabsPackHiddenOf`). Each slot's
+    hidden count is kept on the session's pack list (`slotHides`) with what it was counted from, so an opening
+    with the same hidden packs and the same lists reads no item for it; a slot whose list changed is recounted
+    alone. (Changed after game turn #765, which measured 12 ms per opening for a pass over every item.) The grid
+    fill (`WardrobeTabsApply`), `WardrobeTabsMatches` and the NEW dots test the flag only while something is
+    hidden (`WardrobeScreenController.m_wtHideList`), and `WardrobeTabsFiltering` stays false, so the unfiltered
+    fast paths are kept.
   - The PACK list in normal mode has no row for a hidden pack (and no BASE GAME row while it is hidden); ALL's
     count leaves hidden items out.
   - Hiding a pack unticks it (and removes it from F37's saved ticks). A hidden pack with no owned items
@@ -157,8 +161,12 @@ opening, grid fill, PACK list opening, scrolling or search than 1.0.10.
 - With nothing hidden and nothing ticked, the added work per opening is: one settings field, one pass over the
   slots (not the items) that finds nothing to flag, and four more buttons. No added per-tick work except one
   visibility compare for the X.
-- Hidden packs: one pass over the items per capture, with the pack cached per item and per record; everything
-  after it handles fewer items than before.
+- Hidden packs: the first opening after the hidden set or a slot's list changed counts that slot's hidden items
+  (all slots on a session's first opening, which also detects every record's pack once, as 1.0.10 does at the first
+  PACK list opening). Later openings read the kept counts and flag only the items of the slot shown. A slot's
+  kept count is trusted while its size, first item, last item and WEAVE's hidden count are the same: a list
+  changed in the middle with those four equal keeps an old count (the number on the slot's row only) until
+  the next change.
 - Remembered ticks are restored when the session's pack list is made, before the first capture: the first grid
   fill is already the filtered one, with no second refill. The same filter cost as ticking by hand today.
 - Saved fields are written only in click handlers, when a choice changes; nothing is written per opening or tick.

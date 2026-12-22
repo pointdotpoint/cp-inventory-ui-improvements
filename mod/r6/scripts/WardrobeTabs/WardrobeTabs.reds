@@ -420,6 +420,32 @@ public class WardrobeTabsPack {
     }
 }
 
+// A slot's count of pack-hidden items, with what it was counted from: the hidden packs
+// (hideVersion), the list's size, its first and last items and WEAVE's own hidden count.
+public class WardrobeTabsSlotHide {
+    public let version: Int32;
+    public let size: Int32;
+    public let weaveHidden: Int32;
+    public let first: ItemID;
+    public let last: ItemID;
+    public let count: Int32;
+}
+
+// Whether the item is in a hidden pack, worked out once per item and per change of the hidden
+// packs (m_wtPackStamp). Call it only while list.Hiding().
+public func WardrobeTabsPackHiddenOf(list: ref<WardrobeTabsPackList>, item: ref<InventoryGridItemData>) -> Bool {
+    if item.m_wtPackStamp != list.hideVersion {
+        if !item.m_wtPackReady {
+            item.m_wtPack = WardrobeTabsPackIn(list, WardrobeTabsItemID(item));
+            item.m_wtPackReady = true;
+        }
+        let pack: wref<WardrobeTabsPack> = item.m_wtPack;
+        item.m_wtPackHidden = IsDefined(pack) ? pack.hidden : list.baseHidden;
+        item.m_wtPackStamp = list.hideVersion;
+    }
+    return item.m_wtPackHidden;
+}
+
 public class WardrobeTabsPackList {
     // In the order met; the PACK list sorts its rows by name. Never reordered, so a pack choice
     // (index + 2) stays valid while packs are added.
@@ -442,6 +468,11 @@ public class WardrobeTabsPackList {
     public let baseHidden: Bool;
     public let hidden: Int32;
     public let hideVersion: Int32;
+    // Slot ID -> WardrobeTabsSlotHide: each slot's hidden-item count as last worked out, so an
+    // opening with the same hidden packs and the same lists reads no item.
+    public let slotHides: ref<inkHashMap>;
+    // The map holds weak references; this keeps its entries alive.
+    public let slotHideKept: array<ref<WardrobeTabsSlotHide>>;
 
     public func Hiding() -> Bool {
         return this.baseHidden || this.hidden > 0;
@@ -776,17 +807,22 @@ public let m_wtHidden: Bool;
 @addField(InventoryGridSlotData)
 public let m_wtHiddenCount: Int32;
 
-// In a pack hidden with HIDE PACKS or the Mod Settings switch (WardrobeTabsMarkPackHidden, once
-// per capture): out of the grid, the counts and the NEW dots. A slot's count leaves out the
-// items m_wtHidden already covers; m_wtPackMarked says its items carry marks to clear.
+// In a pack hidden with HIDE PACKS or the Mod Settings switch: out of the grid, the counts and
+// the NEW dots. Read through WardrobeTabsPackHiddenOf only: the flag is valid while
+// m_wtPackStamp equals the list's hideVersion. A slot's count (WardrobeTabsMarkPackHidden)
+// leaves out the items m_wtHidden already covers.
 @addField(InventoryGridItemData)
 public let m_wtPackHidden: Bool;
+
+@addField(InventoryGridItemData)
+public let m_wtPackStamp: Int32;
 
 @addField(InventoryGridSlotData)
 public let m_wtPackHiddenCount: Int32;
 
-@addField(InventoryGridSlotData)
-public let m_wtPackMarked: Bool;
+// The pack list while a pack is hidden, else null: what the per-item passes test.
+@addField(WardrobeScreenController)
+public let m_wtHideList: ref<WardrobeTabsPackList>;
 
 @addField(InventoryGridItemData)
 public let m_wtSearchReady: Bool;
@@ -2218,6 +2254,9 @@ private func WardrobeTabsPacks() -> ref<WardrobeTabsPackList> {
     if !IsDefined(view.m_wtPackList) {
         let list: ref<WardrobeTabsPackList> = new WardrobeTabsPackList();
         list.index = new inkHashMap();
+        list.slotHides = new inkHashMap();
+        // Never 0: a new item's m_wtPackStamp is.
+        list.hideVersion = 1;
         list.baseMark = new WardrobeTabsPack();
         list.names = new WardrobeTabsPackNames();
         let system: ref<OutfitSystem> = OutfitSystem.GetInstance(GetGameInstance());
@@ -3339,10 +3378,11 @@ private func WardrobeTabsUpdateNewSlots(screen: ref<WardrobeScreenController>) -
     if ArraySize(screen.m_outfitSystem.m_wtNewItems) == 0 {
         return;
     }
+    let hideList: ref<WardrobeTabsPackList> = screen.m_wtHideList;
     let index: Int32 = 0;
     while index < ArraySize(screen.m_wtSlots) {
         for child in screen.m_wtSlots[index].Children {
-            if !child.m_wtPackHidden && WardrobeTabsIsNew(WardrobeTabsItemID(child)) && (!this.WardrobeTabsFiltering(screen) || this.WardrobeTabsMatches(screen, child)) {
+            if WardrobeTabsIsNew(WardrobeTabsItemID(child)) && (!IsDefined(hideList) || !WardrobeTabsPackHiddenOf(hideList, child)) && (!this.WardrobeTabsFiltering(screen) || this.WardrobeTabsMatches(screen, child)) {
                 screen.m_wtSlotNew[index] = true;
                 break;
             }
@@ -3381,33 +3421,54 @@ private func WardrobeTabsClearAllNew(screen: ref<WardrobeScreenController>) -> V
     this.WardrobeTabsFilterChanged(screen);
 }
 
-// Marks the items of hidden packs (HIDE PACKS, the Mod Settings switch for base-game items), once
-// per capture and when the hidden packs change, so nothing looks packs up per card or per redraw.
-// With nothing hidden it only passes over the slots, clearing marks left from before.
+// Counts each slot's items in hidden packs (HIDE PACKS, the Mod Settings switch for base-game
+// items): per capture, when the hidden packs change and when worn items change. A slot whose
+// list and hidden packs are as last counted takes its count from the pack list's cache, so
+// only the first opening after a change reads every item; with nothing hidden it reads none.
 @addMethod(inkPreviewGameController)
 private func WardrobeTabsMarkPackHidden(screen: ref<WardrobeScreenController>) -> Void {
     let list: ref<WardrobeTabsPackList> = this.WardrobeTabsPacks();
-    let hiding: Bool = list.Hiding();
-    for slot in screen.m_wtSlots {
-        if hiding || slot.m_wtPackMarked {
-            let count: Int32 = 0;
-            for child in slot.Children {
-                let hidden: Bool = false;
-                if hiding {
-                    if !child.m_wtPackReady {
-                        child.m_wtPack = WardrobeTabsPackIn(list, WardrobeTabsItemID(child));
-                        child.m_wtPackReady = true;
-                    }
-                    let pack: wref<WardrobeTabsPack> = child.m_wtPack;
-                    hidden = IsDefined(pack) ? pack.hidden : list.baseHidden;
-                }
-                child.m_wtPackHidden = hidden;
-                if hidden && !child.m_wtHidden {
-                    count += 1;
-                }
+    if !list.Hiding() {
+        if IsDefined(screen.m_wtHideList) {
+            for slot in screen.m_wtSlots {
+                slot.m_wtPackHiddenCount = 0;
             }
-            slot.m_wtPackHiddenCount = count;
-            slot.m_wtPackMarked = hiding;
+        }
+        screen.m_wtHideList = null;
+        return;
+    }
+    screen.m_wtHideList = list;
+    for slot in screen.m_wtSlots {
+        let size: Int32 = ArraySize(slot.Children);
+        if size == 0 {
+            slot.m_wtPackHiddenCount = 0;
+        } else {
+            let key: Uint64 = TDBID.ToNumber(slot.ItemData.SlotID);
+            let first: ItemID = WardrobeTabsItemID(slot.Children[0]);
+            let last: ItemID = WardrobeTabsItemID(slot.Children[size - 1]);
+            let kept: ref<WardrobeTabsSlotHide> = list.slotHides.Get(key) as WardrobeTabsSlotHide;
+            if IsDefined(kept) && kept.version == list.hideVersion && kept.size == size && kept.weaveHidden == slot.m_wtHiddenCount && Equals(kept.first, first) && Equals(kept.last, last) {
+                slot.m_wtPackHiddenCount = kept.count;
+            } else {
+                let count: Int32 = 0;
+                for child in slot.Children {
+                    if WardrobeTabsPackHiddenOf(list, child) && !child.m_wtHidden {
+                        count += 1;
+                    }
+                }
+                slot.m_wtPackHiddenCount = count;
+                if !IsDefined(kept) {
+                    kept = new WardrobeTabsSlotHide();
+                    ArrayPush(list.slotHideKept, kept);
+                    list.slotHides.Insert(key, kept);
+                }
+                kept.version = list.hideVersion;
+                kept.size = size;
+                kept.weaveHidden = slot.m_wtHiddenCount;
+                kept.first = first;
+                kept.last = last;
+                kept.count = count;
+            }
         }
     }
 }
@@ -3787,7 +3848,10 @@ private func WardrobeTabsPrepareSearchNames(screen: ref<WardrobeScreenController
 @addMethod(inkPreviewGameController)
 private func WardrobeTabsMatches(screen: ref<WardrobeScreenController>, item: ref<InventoryGridItemData>) -> Bool {
     // With WEAVE, Item is null until the card is first shown; the helpers read its cache.
-    if !IsDefined(item) || item.m_wtHidden || item.m_wtPackHidden {
+    if !IsDefined(item) || item.m_wtHidden {
+        return false;
+    }
+    if IsDefined(screen.m_wtHideList) && WardrobeTabsPackHiddenOf(screen.m_wtHideList, item) {
         return false;
     }
     if screen.m_wtEquippedOnly && !WardrobeTabsItemEquipped(screen.m_outfitSystem, item) {
@@ -3861,8 +3925,9 @@ private func WardrobeTabsApply(screen: ref<WardrobeScreenController>, resetScrol
         let slot: ref<InventoryGridSlotData> = screen.m_wtSlots[index];
         slot.IsCollapsed = false;
         let filtering: Bool = this.WardrobeTabsFiltering(screen);
+        let hideList: ref<WardrobeTabsPackList> = screen.m_wtHideList;
         for child in slot.Children {
-            if filtering ? this.WardrobeTabsMatches(screen, child) : (!child.m_wtHidden && !child.m_wtPackHidden) {
+            if filtering ? this.WardrobeTabsMatches(screen, child) : (!child.m_wtHidden && (!IsDefined(hideList) || !WardrobeTabsPackHiddenOf(hideList, child))) {
                 ArrayPush(kept, child);
             }
         }
