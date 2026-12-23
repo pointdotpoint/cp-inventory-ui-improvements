@@ -3566,7 +3566,8 @@ private func WardrobeTabsCapture(screen: ref<WardrobeScreenController>) -> Void 
             ArrayPush(screen.m_wtSlots, slot);
         }
     }
-    if !screen.m_wtScanned {
+    let opening: Bool = !screen.m_wtScanned;
+    if opening {
         screen.m_wtScanned = true;
         this.WardrobeTabsScanNew(screen);
     }
@@ -3589,8 +3590,12 @@ private func WardrobeTabsCapture(screen: ref<WardrobeScreenController>) -> Void 
     if selected >= 0 {
         view.m_wtArea = screen.m_wtSlots[selected].m_wtTab - 1;
     }
-    // A remembered filter or hidden packs can leave that slot with nothing to show.
-    this.WardrobeTabsLeaveEmptySlot(screen);
+    // A remembered filter or hidden packs can leave that slot with nothing to show. Only on the
+    // opening's first capture: a later one (Equipment-EX refilled the grid) keeps the slot the
+    // player is on, as before.
+    if opening {
+        this.WardrobeTabsLeaveEmptySlot(screen);
+    }
     this.WardrobeTabsApply(screen, false);
 }
 
