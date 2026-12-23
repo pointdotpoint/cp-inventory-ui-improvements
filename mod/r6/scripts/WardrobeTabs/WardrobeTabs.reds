@@ -3484,10 +3484,11 @@ private func WardrobeTabsClearAllNew(screen: ref<WardrobeScreenController>) -> V
 private func WardrobeTabsMarkPackHidden(screen: ref<WardrobeScreenController>) -> Void {
     let list: ref<WardrobeTabsPackList> = this.WardrobeTabsPacks();
     if !list.Hiding() {
-        if IsDefined(screen.m_wtHideList) {
-            for slot in screen.m_wtSlots {
-                slot.m_wtPackHiddenCount = 0;
-            }
+        // Every slot, every time: plain Equipment-EX 1.3 keeps its slot data from one opening to
+        // the next, so a count from an opening that was hiding could still be on it. Slots
+        // only, no items.
+        for slot in screen.m_wtSlots {
+            slot.m_wtPackHiddenCount = 0;
         }
         screen.m_wtHideList = null;
         return;
