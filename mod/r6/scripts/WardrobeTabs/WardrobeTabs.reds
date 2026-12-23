@@ -411,6 +411,8 @@ public class WardrobeTabsPack {
     public let selected: Bool;
     // Hidden with HIDE PACKS (WardrobeTabsPackList.SetHidden): never ticked while hidden.
     public let hidden: Bool;
+    // Its prefix is on the known pack list (WardrobeTabsPackNames): every record with it is in.
+    public let named: Bool;
 
     public static func Create(name: String) -> ref<WardrobeTabsPack> {
         let pack: ref<WardrobeTabsPack> = new WardrobeTabsPack();
@@ -452,6 +454,8 @@ public class WardrobeTabsPackList {
     public let packs: array<ref<WardrobeTabsPack>>;
     // TDBID.ToNumber(record) -> its WardrobeTabsPack, or baseMark for base-game items.
     public let index: ref<inkHashMap>;
+    // WardrobeTabsPrefixKey(prefix) -> its WardrobeTabsPack (WardrobeTabsPackFor).
+    public let prefixes: ref<inkHashMap>;
     public let baseMark: ref<WardrobeTabsPack>;
     public let names: ref<WardrobeTabsPackNames>;
     public let baseCount: Int32;
@@ -560,17 +564,47 @@ public class WardrobeTabsPackList {
 // The pack with this prefix, added to the list if it is new: named through WardrobeTabsPackNames
 // or shown as the prefix in capitals.
 public func WardrobeTabsPackFor(list: ref<WardrobeTabsPackList>, prefix: String) -> ref<WardrobeTabsPack> {
+    let known: ref<WardrobeTabsPack> = WardrobeTabsKnownPack(list, prefix);
+    if IsDefined(known) {
+        return known;
+    }
+    let name: String = list.names.Name(prefix);
+    let pack: ref<WardrobeTabsPack> = WardrobeTabsPack.Create(StrLen(name) > 0 ? name : StrUpper(prefix));
+    pack.prefix = prefix;
+    pack.named = StrLen(name) > 0;
+    pack.order = ArraySize(list.packs);
+    ArrayPush(list.packs, pack);
+    let key: Uint64 = WardrobeTabsPrefixKey(prefix);
+    if !list.prefixes.KeyExist(key) {
+        list.prefixes.Insert(key, pack);
+    }
+    return pack;
+}
+
+// A number for a prefix, to look its pack up with: the game's own string hash.
+public func WardrobeTabsPrefixKey(prefix: String) -> Uint64 {
+    return TDBID.ToNumber(TDBID.Create(prefix));
+}
+
+// The pack with this prefix if it is on the list, else null. One map lookup per call: up to
+// 1.1.0's first build this compared the prefix with every pack, per record, which with
+// hundreds of packs was most of the first pack detection of a session. Two prefixes with one
+// key (not seen) would still get their own packs: the second is found by the loop below.
+public func WardrobeTabsKnownPack(list: ref<WardrobeTabsPackList>, prefix: String) -> ref<WardrobeTabsPack> {
+    let key: Uint64 = WardrobeTabsPrefixKey(prefix);
+    if !list.prefixes.KeyExist(key) {
+        return null;
+    }
+    let found: ref<WardrobeTabsPack> = list.prefixes.Get(key) as WardrobeTabsPack;
+    if IsDefined(found) && Equals(found.prefix, prefix) {
+        return found;
+    }
     for known in list.packs {
         if Equals(known.prefix, prefix) {
             return known;
         }
     }
-    let name: String = list.names.Name(prefix);
-    let pack: ref<WardrobeTabsPack> = WardrobeTabsPack.Create(StrLen(name) > 0 ? name : StrUpper(prefix));
-    pack.prefix = prefix;
-    pack.order = ArraySize(list.packs);
-    ArrayPush(list.packs, pack);
-    return pack;
+    return null;
 }
 
 // The saved pack filter and hidden packs, put on a new session's list. Their packs are added at
@@ -675,12 +709,16 @@ public func WardrobeTabsDetectPack(list: ref<WardrobeTabsPackList>, record: Twea
     if StrLen(prefix) == 0 {
         return list.baseMark;
     }
-    // A prefix on the known pack list is a mod whatever its name looks like.
-    let known: String = list.names.Name(prefix);
-    if StrLen(known) == 0 && WardrobeTabsIsBaseName(LocKeyToString(item.DisplayName())) {
+    // A prefix on the known pack list is a mod whatever its name looks like. The list of names
+    // is read once per pack (WardrobeTabsPackFor), not once per record.
+    let pack: ref<WardrobeTabsPack> = WardrobeTabsKnownPack(list, prefix);
+    if IsDefined(pack) && pack.named {
+        return pack;
+    }
+    if WardrobeTabsIsBaseName(LocKeyToString(item.DisplayName())) && (IsDefined(pack) || StrLen(list.names.Name(prefix)) == 0) {
         return list.baseMark;
     }
-    return WardrobeTabsPackFor(list, prefix);
+    return IsDefined(pack) ? pack : WardrobeTabsPackFor(list, prefix);
 }
 
 // A base-game name: no name, or "LocKey#" with a short number. Base-game keys are small
@@ -692,6 +730,13 @@ public func WardrobeTabsIsBaseName(name: String) -> Bool {
     }
     if !StrBeginsWith(name, "LocKey#") || StrLen(name) == 7 || StrLen(name) > 7 + 9 {
         return false;
+    }
+    // The usual case in two calls: a plain number reads back as itself. Anything else (not seen)
+    // is checked digit by digit as before.
+    let digits: String = StrMid(name, 7);
+    let number: Int32 = StringToInt(digits, -1);
+    if number >= 0 && Equals(IntToString(number), digits) {
+        return true;
     }
     let index: Int32 = 7;
     while index < StrLen(name) {
@@ -2254,6 +2299,7 @@ private func WardrobeTabsPacks() -> ref<WardrobeTabsPackList> {
     if !IsDefined(view.m_wtPackList) {
         let list: ref<WardrobeTabsPackList> = new WardrobeTabsPackList();
         list.index = new inkHashMap();
+        list.prefixes = new inkHashMap();
         list.slotHides = new inkHashMap();
         // Never 0: a new item's m_wtPackStamp is.
         list.hideVersion = 1;
@@ -3425,6 +3471,8 @@ private func WardrobeTabsClearAllNew(screen: ref<WardrobeScreenController>) -> V
 // items): per capture, when the hidden packs change and when worn items change. A slot whose
 // list and hidden packs are as last counted takes its count from the pack list's cache, so
 // only the first opening after a change reads every item; with nothing hidden it reads none.
+// A kept count that would leave the slot empty is never trusted: such a slot is counted again,
+// so a slot's chip is hidden, and the selection moved off it, only on a fresh count.
 @addMethod(inkPreviewGameController)
 private func WardrobeTabsMarkPackHidden(screen: ref<WardrobeScreenController>) -> Void {
     let list: ref<WardrobeTabsPackList> = this.WardrobeTabsPacks();
@@ -3447,7 +3495,7 @@ private func WardrobeTabsMarkPackHidden(screen: ref<WardrobeScreenController>) -
             let first: ItemID = WardrobeTabsItemID(slot.Children[0]);
             let last: ItemID = WardrobeTabsItemID(slot.Children[size - 1]);
             let kept: ref<WardrobeTabsSlotHide> = list.slotHides.Get(key) as WardrobeTabsSlotHide;
-            if IsDefined(kept) && kept.version == list.hideVersion && kept.size == size && kept.weaveHidden == slot.m_wtHiddenCount && Equals(kept.first, first) && Equals(kept.last, last) {
+            if IsDefined(kept) && kept.version == list.hideVersion && kept.size == size && kept.weaveHidden == slot.m_wtHiddenCount && kept.count < size - slot.m_wtHiddenCount && Equals(kept.first, first) && Equals(kept.last, last) {
                 slot.m_wtPackHiddenCount = kept.count;
             } else {
                 let count: Int32 = 0;
@@ -3541,7 +3589,27 @@ private func WardrobeTabsCapture(screen: ref<WardrobeScreenController>) -> Void 
     if selected >= 0 {
         view.m_wtArea = screen.m_wtSlots[selected].m_wtTab - 1;
     }
+    // A remembered filter or hidden packs can leave that slot with nothing to show.
+    this.WardrobeTabsLeaveEmptySlot(screen);
     this.WardrobeTabsApply(screen, false);
+}
+
+// With a filter or hidden packs, moves the selection off a slot that shows no item, to the
+// first slot that shows one (m_wtMatches holds each slot's shown items).
+@addMethod(inkPreviewGameController)
+private func WardrobeTabsLeaveEmptySlot(screen: ref<WardrobeScreenController>) -> Void {
+    let view: ref<ViewManager> = this.WardrobeTabsView();
+    let selected: Int32 = this.WardrobeTabsSlotIndex(screen, view.m_wtSlot);
+    if (this.WardrobeTabsFiltering(screen) || this.WardrobeTabsPacks().Hiding()) && (selected < 0 || screen.m_wtMatches[selected] == 0) {
+        let index: Int32 = 0;
+        while index < ArraySize(screen.m_wtMatches) && screen.m_wtMatches[index] == 0 {
+            index += 1;
+        }
+        if index < ArraySize(screen.m_wtMatches) {
+            view.m_wtSlot = screen.m_wtSlots[index].ItemData.SlotID;
+            view.m_wtArea = screen.m_wtSlots[index].m_wtTab - 1;
+        }
+    }
 }
 
 @addMethod(inkPreviewGameController)
@@ -3845,13 +3913,12 @@ private func WardrobeTabsPrepareSearchNames(screen: ref<WardrobeScreenController
 }
 
 // Mirrors InventoryGridDataView.FilterItem: the name search, and the "equipped" filter.
+// Hidden packs are the caller's test (screen.m_wtHideList, before this one), so that with
+// nothing hidden an item costs what it did in 1.0.10.
 @addMethod(inkPreviewGameController)
 private func WardrobeTabsMatches(screen: ref<WardrobeScreenController>, item: ref<InventoryGridItemData>) -> Bool {
     // With WEAVE, Item is null until the card is first shown; the helpers read its cache.
     if !IsDefined(item) || item.m_wtHidden {
-        return false;
-    }
-    if IsDefined(screen.m_wtHideList) && WardrobeTabsPackHiddenOf(screen.m_wtHideList, item) {
         return false;
     }
     if screen.m_wtEquippedOnly && !WardrobeTabsItemEquipped(screen.m_outfitSystem, item) {
@@ -3885,6 +3952,7 @@ private func WardrobeTabsMatches(screen: ref<WardrobeScreenController>, item: re
 private func WardrobeTabsUpdateMatches(screen: ref<WardrobeScreenController>) -> Void {
     ArrayClear(screen.m_wtMatches);
     let filtering: Bool = this.WardrobeTabsFiltering(screen);
+    let hideList: ref<WardrobeTabsPackList> = screen.m_wtHideList;
     if NotEquals(screen.m_wtQuery, "") {
         this.WardrobeTabsPrepareSearchNames(screen);
     }
@@ -3893,9 +3961,17 @@ private func WardrobeTabsUpdateMatches(screen: ref<WardrobeScreenController>) ->
         if !filtering {
             count = WardrobeTabsSlotTotal(slot);
         } else {
-            for child in slot.Children {
-                if this.WardrobeTabsMatches(screen, child) {
-                    count += 1;
+            if IsDefined(hideList) {
+                for child in slot.Children {
+                    if !WardrobeTabsPackHiddenOf(hideList, child) && this.WardrobeTabsMatches(screen, child) {
+                        count += 1;
+                    }
+                }
+            } else {
+                for child in slot.Children {
+                    if this.WardrobeTabsMatches(screen, child) {
+                        count += 1;
+                    }
                 }
             }
         }
@@ -3927,7 +4003,7 @@ private func WardrobeTabsApply(screen: ref<WardrobeScreenController>, resetScrol
         let filtering: Bool = this.WardrobeTabsFiltering(screen);
         let hideList: ref<WardrobeTabsPackList> = screen.m_wtHideList;
         for child in slot.Children {
-            if filtering ? this.WardrobeTabsMatches(screen, child) : (!child.m_wtHidden && (!IsDefined(hideList) || !WardrobeTabsPackHiddenOf(hideList, child))) {
+            if (!IsDefined(hideList) || !WardrobeTabsPackHiddenOf(hideList, child)) && (filtering ? this.WardrobeTabsMatches(screen, child) : !child.m_wtHidden) {
                 ArrayPush(kept, child);
             }
         }
@@ -4977,19 +5053,7 @@ private func WardrobeTabsToggleNewOnly(screen: ref<WardrobeScreenController>) ->
 private func WardrobeTabsFilterChanged(screen: ref<WardrobeScreenController>) -> Void {
     this.WardrobeTabsUpdateMatches(screen);
     this.WardrobeTabsUpdateNewSlots(screen);
-    let view: ref<ViewManager> = this.WardrobeTabsView();
-    let selected: Int32 = this.WardrobeTabsSlotIndex(screen, view.m_wtSlot);
-    // Hidden packs can empty a slot without any filter (m_wtMatches holds its shown items then).
-    if (this.WardrobeTabsFiltering(screen) || this.WardrobeTabsPacks().Hiding()) && (selected < 0 || screen.m_wtMatches[selected] == 0) {
-        let index: Int32 = 0;
-        while index < ArraySize(screen.m_wtMatches) && screen.m_wtMatches[index] == 0 {
-            index += 1;
-        }
-        if index < ArraySize(screen.m_wtMatches) {
-            view.m_wtSlot = screen.m_wtSlots[index].ItemData.SlotID;
-            view.m_wtArea = screen.m_wtSlots[index].m_wtTab - 1;
-        }
-    }
+    this.WardrobeTabsLeaveEmptySlot(screen);
     this.WardrobeTabsRevealChip(screen);
     this.WardrobeTabsApply(screen, true);
 }

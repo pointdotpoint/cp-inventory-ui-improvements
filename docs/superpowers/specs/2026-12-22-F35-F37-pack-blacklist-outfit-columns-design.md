@@ -163,10 +163,19 @@ opening, grid fill, PACK list opening, scrolling or search than 1.0.10.
   visibility compare for the X.
 - Hidden packs: the first opening after the hidden set or a slot's list changed counts that slot's hidden items
   (all slots on a session's first opening, which also detects every record's pack once, as 1.0.10 does at the first
-  PACK list opening). Later openings read the kept counts and flag only the items of the slot shown. A slot's
-  kept count is trusted while its size, first item, last item and WEAVE's hidden count are the same: a list
-  changed in the middle with those four equal keeps an old count (the number on the slot's row only) until
-  the next change.
+  PACK list opening or tick). Later openings read the kept counts and flag only the items of the slot shown. A
+  slot's kept count is trusted while its size, first item, last item and WEAVE's hidden count are the same, and
+  only while it leaves the slot at least one item: a slot that would be empty is always counted again, so a
+  slot's chip is never hidden, and the selection never moved, on an old count. A list changed in the middle with
+  those four equal keeps an old count until the next change: the number on the slot's row and in the header
+  can be off by the items swapped; the cards shown are always right (each item's own flag).
+- Pack detection (review 1): a record's prefix is looked up in a map instead of being compared with every known
+  pack, and the list of known names is read once per pack. With hundreds of packs the comparison was most of the
+  first detection of a session (1.0.10's first PACK list opening, 1.1.0's first opening with a hidden pack or a
+  remembered tick). The first opening of a session with a hidden pack or a remembered tick still detects every
+  record once: that cost is measured and stated in the packet, and is the user's call (hub D327).
+- With nothing hidden, the item test of the search and filters (`WardrobeTabsMatches`) is 1.0.10's: the
+  hidden-pack test is made by its callers, in a separate loop used only while something is hidden.
 - Remembered ticks are restored when the session's pack list is made, before the first capture: the first grid
   fill is already the filtered one, with no second refill. The same filter cost as ticking by hand today.
 - Saved fields are written only in click handlers, when a choice changes; nothing is written per opening or tick.
