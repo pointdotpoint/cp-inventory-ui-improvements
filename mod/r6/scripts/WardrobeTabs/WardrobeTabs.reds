@@ -174,6 +174,13 @@ public abstract class WardrobeTabsConfig {
     // the width four 396 wide cells take, so fewer columns make wider cells with larger icons.
     public static func MinOutfitColumns() -> Int32 = 1;
     public static func MaxOutfitColumns() -> Int32 = 4;
+    // The outfits view's header row: SAVE OUTFIT, NO OUTFIT and SORT share the width left of the
+    // 1 2 3 4 buttons (which sit where 4 5 6 7 do in the wardrobe), each followed by the same gap.
+    // At 300 wide each, as before the 1 2 3 4 buttons existed, SORT ran 14 units under the "1" button.
+    public static func OutfitColumnsLeft() -> Float = WardrobeTabsConfig.PanelWidth() + WardrobeTabsConfig.GridLeft() - 610.0 - 12.0 - Cast<Float>(WardrobeTabsConfig.MaxOutfitColumns()) * 54.0 + 6.0;
+    public static func OutfitHeaderGap() -> Float = 10.0;
+    public static func OutfitHeaderButton() -> Float = Cast<Float>(FloorF((WardrobeTabsConfig.OutfitColumnsLeft() - 3.0 * WardrobeTabsConfig.OutfitHeaderGap()) / 3.0));
+    public static func OutfitHeaderX(index: Int32) -> Float = Cast<Float>(index) * (WardrobeTabsConfig.OutfitHeaderButton() + WardrobeTabsConfig.OutfitHeaderGap());
     public static func OutfitGap() -> Float = 16.0;
     public static func OutfitCellWidth(columns: Int32) -> Float {
         let gap: Float = WardrobeTabsConfig.OutfitGap();
@@ -2090,7 +2097,7 @@ private func WardrobeTabsBuildPacks(screen: ref<WardrobeScreenController>, conta
         // NEW (NewOnlyButton()), right of EQUIPPED (button 7).
         ArrayPush(screen.m_wtClothingOnly, this.WardrobeTabsMakeButton(screen, screen.m_wtHeader, WardrobeTabsText(n"WUI-Header-NewOnly"), width - 125.0, 148.0, 115.0, 62.0));
         // SORT (SortButton()), in the outfits view right of NO OUTFIT; its label is set per redraw.
-        ArrayPush(screen.m_wtOutfitsOnly, this.WardrobeTabsMakeButton(screen, screen.m_wtHeader, "", 620.0, 148.0, 300.0, 62.0));
+        ArrayPush(screen.m_wtOutfitsOnly, this.WardrobeTabsMakeButton(screen, screen.m_wtHeader, "", WardrobeTabsConfig.OutfitHeaderX(2), 148.0, WardrobeTabsConfig.OutfitHeaderButton(), 62.0));
         // CLEAR ALL (ClearNewButton()), below NEW; its holder is shown per redraw while the NEW
         // filter is on. There is no room for it in the header (230 high, the buttons end at
         // 210), so it lies over the grid's top right corner, and like the PACK list it is the
@@ -2141,7 +2148,7 @@ private func WardrobeTabsBuildPacks(screen: ref<WardrobeScreenController>, conta
         }
         let outfitColumns: Int32 = WardrobeTabsConfig.MinOutfitColumns();
         while outfitColumns <= WardrobeTabsConfig.MaxOutfitColumns() {
-            let x: Float = width - 610.0 - 12.0 - Cast<Float>(WardrobeTabsConfig.MaxOutfitColumns() - outfitColumns + 1) * 54.0 + 6.0;
+            let x: Float = WardrobeTabsConfig.OutfitColumnsLeft() + Cast<Float>(outfitColumns - WardrobeTabsConfig.MinOutfitColumns()) * 54.0;
             ArrayPush(screen.m_wtOutfitsOnly, this.WardrobeTabsMakeButton(screen, screen.m_wtHeader, ToString(outfitColumns), x, 148.0, 48.0, 62.0));
             outfitColumns += 1;
         }
@@ -2674,8 +2681,8 @@ private func WardrobeTabsBuildOutfits(screen: ref<WardrobeScreenController>) -> 
     ArrayClear(screen.m_wtOutfitsOnly);
     let overlay: ref<inkCompoundWidget> = screen.m_wtHeader;
     if IsDefined(overlay) {
-        ArrayPush(screen.m_wtOutfitsOnly, this.WardrobeTabsMakeButton(screen, overlay, WardrobeTabsText(n"WUI-Outfits-Save"), 0.0, 148.0, 300.0, 62.0));
-        ArrayPush(screen.m_wtOutfitsOnly, this.WardrobeTabsMakeButton(screen, overlay, WardrobeTabsText(n"WUI-Outfits-None"), 310.0, 148.0, 300.0, 62.0));
+        ArrayPush(screen.m_wtOutfitsOnly, this.WardrobeTabsMakeButton(screen, overlay, WardrobeTabsText(n"WUI-Outfits-Save"), WardrobeTabsConfig.OutfitHeaderX(0), 148.0, WardrobeTabsConfig.OutfitHeaderButton(), 62.0));
+        ArrayPush(screen.m_wtOutfitsOnly, this.WardrobeTabsMakeButton(screen, overlay, WardrobeTabsText(n"WUI-Outfits-None"), WardrobeTabsConfig.OutfitHeaderX(1), 148.0, WardrobeTabsConfig.OutfitHeaderButton(), 62.0));
         let search: ref<HubTextInput> = HubTextInput.Create();
         search.SetName(n"wardrobeOutfitSearch");
         search.SetDefaultText(GetLocalizedTextByKey(n"UI-Wardrobe-SearchByName"));
