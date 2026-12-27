@@ -16,6 +16,7 @@ tools/compile-check.sh --minimal  # same with only the hard requirements (what a
 tools/build-release.sh        # minimal check, then dist/WardrobeUIImprovements-<version>.zip (release/README.md is the player README)
 tools/build_pack_index.py     # regenerate the known pack names (WardrobeTabsPackNames.reds) from the game's r6/tweaks
 tools/gen_localization.py     # regenerate WardrobeTabsLocalizationTexts.reds from localization/<lang>.yaml (--check: is it current)
+python3 tools/tests/test_intro_panels.py  # the inventory's repair after a quick wardrobe close, run offline on the game's own animation tracks (no game, no Wine; 12 s)
 tools/harness/h.sh            # in-game test harness (virtual pad + mouse over uinput, screenshots, gamelog); run without arguments for usage
 tools/harness/instrument.py   # TEST-ONLY copy of the scripts that logs hover handler timings (never ship it)
 ```

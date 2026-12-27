@@ -10,10 +10,13 @@
 // A then B on a pad.
 //
 // Equipment-EX's own methods cannot be wrapped (they are script-defined), but vanilla's OnBack,
-// which it wraps to close the wardrobe, can. After a close, the inventory checks the Intro's
-// targets once its animations are over; any still faded means the outro won, and the Intro is
-// played again. A wardrobe widget left behind while Equipment-EX counts it as closed (its fade-out
-// never finished) is removed, since ShowWardrobeScreen refuses to open while one exists.
+// which it wraps to close the wardrobe, can. After a close, once the animations are over, every
+// panel still below the opacity the Intro ends at gets that opacity and the Intro's end position
+// written directly. The Intro is never played again: it starts by blanking every panel, which
+// flickered up to three times (Nexus bug 1201568: a mod that keeps Equipment-EX from hiding the
+// divider and the small text under RELATED, whose Intro ends at 0.1). A wardrobe widget left behind
+// while Equipment-EX counts it as closed (its fade-out never finished) is removed, since
+// ShowWardrobeScreen refuses to open while one exists.
 
 @addField(gameuiInventoryGameController)
 private let m_wtCloseCheck: ref<inkAnimProxy>;
@@ -21,13 +24,19 @@ private let m_wtCloseCheck: ref<inkAnimProxy>;
 @addField(gameuiInventoryGameController)
 private let m_wtCloseChecks: Int32;
 
+@addField(gameuiInventoryGameController)
+private let m_wtCloseLooks: Int32;
+
+@addField(gameuiInventoryGameController)
+private let m_wtIntroPanels: array<ref<WardrobeTabsIntroPanel>>;
+
 @wrapMethod(gameuiInventoryGameController)
 protected cb func OnBack(userData: ref<IScriptable>) -> Bool {
     let wasOpen: Bool = this.m_wardrobeReady && IsDefined(this.GetChildWidgetByPath(n"wardrobe"));
     let result: Bool = wrappedMethod(userData);
     if wasOpen && !this.m_wardrobeReady {
         this.m_wtCloseChecks = 0;
-        this.WardrobeTabsScheduleCloseCheck();
+        this.WardrobeTabsStartCloseCheck();
     }
     return result;
 }
@@ -41,14 +50,28 @@ protected cb func OnUninitialize() -> Bool {
     return wrappedMethod();
 }
 
+// The first look comes when the Intro is over (its last track ends 0.83 s after the close), the
+// next ones 0.2 s apart: longer than any moment in which the Intro or the outro moves no panel
+// (0.11 s), so two equal looks mean that neither is running. tools/tests/test_intro_panels.py
+// checks these numbers and the table below against the game's animation file.
+public func WardrobeTabsFirstLookDelay() -> Float = 0.85;
+public func WardrobeTabsNextLookDelay() -> Float = 0.2;
+
+@addMethod(gameuiInventoryGameController)
+private func WardrobeTabsStartCloseCheck() -> Void {
+    this.m_wtCloseLooks = 0;
+    this.m_wtIntroPanels = WardrobeTabsIntroPanels();
+    this.WardrobeTabsScheduleCloseCheck(WardrobeTabsFirstLookDelay());
+}
+
 // A timer on the inventory's clock: an animation that changes nothing.
 @addMethod(gameuiInventoryGameController)
-private func WardrobeTabsScheduleCloseCheck() -> Void {
+private func WardrobeTabsScheduleCloseCheck(delay: Float) -> Void {
     if IsDefined(this.m_wtCloseCheck) {
         this.m_wtCloseCheck.Stop();
     }
     let interpolator: ref<inkAnimTransparency> = new inkAnimTransparency();
-    interpolator.SetDuration(1.0);
+    interpolator.SetDuration(delay);
     interpolator.SetStartTransparency(1.0);
     interpolator.SetEndTransparency(1.0);
     let definition: ref<inkAnimDef> = new inkAnimDef();
@@ -64,6 +87,32 @@ protected cb func OnWardrobeTabsCloseCheck(anim: ref<inkAnimProxy>) -> Bool {
     if this.m_wardrobeReady || NotEquals(this.m_mode, InventoryModes.Default) {
         return false;
     }
+    let root: ref<inkCompoundWidget> = this.GetRootCompoundWidget();
+    let moving: Bool = WardrobeTabsLookAtIntroPanels(root, this.m_wtIntroPanels);
+    this.m_wtCloseLooks += 1;
+    if this.m_wtCloseLooks == 2 {
+        this.WardrobeTabsRepairClosedWardrobe();
+    }
+    // The first look, or something still moves the panels: look again. After 2 s of that, write
+    // only the panels that stood still themselves.
+    if moving && this.m_wtCloseLooks < 12 {
+        this.WardrobeTabsScheduleCloseCheck(WardrobeTabsNextLookDelay());
+        return true;
+    }
+    let written: String = WardrobeTabsPutBackIntroPanels(root, this.m_wtIntroPanels);
+    if NotEquals(written, "") {
+        this.m_wtCloseChecks += 1;
+        ModLog(n"WardrobeTabs", "Quick wardrobe close: panels left faded, put back (" + ToString(this.m_wtCloseChecks) + "):" + written);
+        // Look once more later; give up after three tries.
+        if this.m_wtCloseChecks < 3 {
+            this.WardrobeTabsStartCloseCheck();
+        }
+    }
+    return true;
+}
+
+@addMethod(gameuiInventoryGameController)
+private func WardrobeTabsRepairClosedWardrobe() -> Void {
     if IsDefined(this.GetChildWidgetByPath(n"wardrobe")) {
         this.GetRootCompoundWidget().RemoveChildByName(n"wardrobe");
         ModLog(n"WardrobeTabs", "Quick wardrobe close: removed a wardrobe left behind");
@@ -74,43 +123,95 @@ protected cb func OnWardrobeTabsCloseCheck(anim: ref<inkAnimProxy>) -> Bool {
         inkWidgetRef.SetVisible(this.m_paperDollWidget, true);
         ModLog(n"WardrobeTabs", "Quick wardrobe close: paperdoll left hidden; shown again");
     }
-    let faded: String = this.WardrobeTabsFadedIntroTarget();
-    if NotEquals(faded, "") {
-        this.m_wtCloseChecks += 1;
-        ModLog(n"WardrobeTabs", "Quick wardrobe close: inventory panel " + faded + " left faded; replaying its intro (" + ToString(this.m_wtCloseChecks) + ")");
-        let links: ref<inkWidget> = WardrobeTabsWidgetAt(this.GetRootCompoundWidget(), "1.9");
-        if IsDefined(links) {
-            links.SetVisible(true);
-        }
-        this.PlayLibraryAnimation(n"default_wrapper_Intro");
-        // Check once more after the replay; give up after three tries.
-        if this.m_wtCloseChecks < 3 {
-            this.WardrobeTabsScheduleCloseCheck();
-        }
-    }
-    return true;
 }
 
-// The widgets default_wrapper_Intro fades in (index paths from the root, read from
-// inventory_screen_animations.inkanim); the first one still below full opacity, or "".
-@addMethod(gameuiInventoryGameController)
-private func WardrobeTabsFadedIntroTarget() -> String {
-    let paths: array<String> = [
-        "1.1.1", "1.1.0.0", "1.2.1", "1.2.0.0", "1.3.1", "1.3.0.0", "1.4.1", "1.4.0.0",
-        "1.5.1", "1.5.0.0", "1.9.0", "1.9.1.0", "1.9.1.1", "1.9.1.2", "1.9.1.3", "1.9.1.4",
-        "1.7.2", "1.7.1", "1.8.3", "1.8.1", "1.9"
-    ];
-    let root: ref<inkCompoundWidget> = this.GetRootCompoundWidget();
-    for path in paths {
-        let widget: ref<inkWidget> = WardrobeTabsWidgetAt(root, path);
-        // Hidden widgets are skipped (Equipment-EX hides two of the RELATED buttons), except the
-        // RELATED list itself ("1.9", menuLinks): in game it was found hidden at opacity 0 after
-        // the outro won, though no script hides it.
-        if IsDefined(widget) && (widget.IsVisible() || Equals(path, "1.9")) && widget.GetOpacity() < 0.99 {
-            return path + " (" + NameToString(widget.GetName()) + ")";
+// A widget default_wrapper_Intro fades in.
+public class WardrobeTabsIntroPanel extends IScriptable {
+    public let path: String;      // index path from the root
+    public let opacity: Float;    // what the Intro ends at
+    public let slides: Bool;      // the Intro also slides it to 0, 0 (the outro slid it away)
+    public let looked: Bool;
+    public let still: Bool;       // the same at the last two looks
+    public let seen: Float;
+    public let seenAt: Vector2;
+
+    public static func Make(path: String, opacity: Float, slides: Bool) -> ref<WardrobeTabsIntroPanel> {
+        let panel: ref<WardrobeTabsIntroPanel> = new WardrobeTabsIntroPanel();
+        panel.path = path;
+        panel.opacity = opacity;
+        panel.slides = slides;
+        return panel;
+    }
+}
+
+// From inventory_screen_animations.inkanim, in the file's order. Left out: [0], which the Intro
+// keeps at 0, [4], which only scales, and the file's six tracks without a target.
+public func WardrobeTabsIntroPanels() -> array<ref<WardrobeTabsIntroPanel>> {
+    let panels: array<ref<WardrobeTabsIntroPanel>>;
+    ArrayPush(panels, WardrobeTabsIntroPanel.Make("1.1.1", 1.0, true));
+    ArrayPush(panels, WardrobeTabsIntroPanel.Make("1.1.0.0", 1.0, true));
+    ArrayPush(panels, WardrobeTabsIntroPanel.Make("1.2.1", 1.0, true));
+    ArrayPush(panels, WardrobeTabsIntroPanel.Make("1.2.0.0", 1.0, true));
+    ArrayPush(panels, WardrobeTabsIntroPanel.Make("1.3.1", 1.0, true));
+    ArrayPush(panels, WardrobeTabsIntroPanel.Make("1.3.0.0", 1.0, true));
+    ArrayPush(panels, WardrobeTabsIntroPanel.Make("1.4.1", 1.0, true));
+    ArrayPush(panels, WardrobeTabsIntroPanel.Make("1.4.0.0", 1.0, true));
+    ArrayPush(panels, WardrobeTabsIntroPanel.Make("1.5.1", 1.0, true));
+    ArrayPush(panels, WardrobeTabsIntroPanel.Make("1.5.0.0", 1.0, true));
+    ArrayPush(panels, WardrobeTabsIntroPanel.Make("1.9.0", 1.0, true));
+    ArrayPush(panels, WardrobeTabsIntroPanel.Make("1.9.1.0", 1.0, true));
+    ArrayPush(panels, WardrobeTabsIntroPanel.Make("1.9.1.1", 1.0, true));
+    ArrayPush(panels, WardrobeTabsIntroPanel.Make("1.9.1.2", 1.0, true));
+    ArrayPush(panels, WardrobeTabsIntroPanel.Make("1.7.2", 1.0, true));
+    ArrayPush(panels, WardrobeTabsIntroPanel.Make("1.7.1", 1.0, true));
+    ArrayPush(panels, WardrobeTabsIntroPanel.Make("1.8.3", 1.0, true));
+    ArrayPush(panels, WardrobeTabsIntroPanel.Make("1.8.1", 1.0, true));
+    ArrayPush(panels, WardrobeTabsIntroPanel.Make("1.9.1.3", 0.1, true));
+    ArrayPush(panels, WardrobeTabsIntroPanel.Make("1.9.1.4", 0.1, true));
+    ArrayPush(panels, WardrobeTabsIntroPanel.Make("1.9", 1.0, false));
+    return panels;
+}
+
+// Notes where every panel is now; true if any changed since the last look, or this is the first.
+public func WardrobeTabsLookAtIntroPanels(root: ref<inkCompoundWidget>, panels: array<ref<WardrobeTabsIntroPanel>>) -> Bool {
+    let moving: Bool = false;
+    for panel in panels {
+        let widget: ref<inkWidget> = WardrobeTabsWidgetAt(root, panel.path);
+        if IsDefined(widget) {
+            let opacity: Float = widget.GetOpacity();
+            let at: Vector2 = widget.GetTranslation();
+            panel.still = panel.looked && AbsF(opacity - panel.seen) < 0.0005 && AbsF(at.X - panel.seenAt.X) < 0.05 && AbsF(at.Y - panel.seenAt.Y) < 0.05;
+            panel.looked = true;
+            panel.seen = opacity;
+            panel.seenAt = at;
+            if !panel.still {
+                moving = true;
+            }
         }
     }
-    return "";
+    return moving;
+}
+
+// Gives every panel that stands still below its end opacity the Intro's end values, and lists them.
+// Visibility is not asked: at opacity 0 the game reports every widget as hidden, and a widget that a
+// mod hid stays hidden whatever its opacity (both seen in game). Only the RELATED list ("1.9") is
+// also shown, which no script hides.
+public func WardrobeTabsPutBackIntroPanels(root: ref<inkCompoundWidget>, panels: array<ref<WardrobeTabsIntroPanel>>) -> String {
+    let written: String = "";
+    for panel in panels {
+        let widget: ref<inkWidget> = WardrobeTabsWidgetAt(root, panel.path);
+        if IsDefined(widget) && panel.still && widget.GetOpacity() < panel.opacity - 0.01 {
+            widget.SetOpacity(panel.opacity);
+            if panel.slides {
+                widget.SetTranslation(new Vector2(0.0, 0.0));
+            }
+            if Equals(panel.path, "1.9") {
+                widget.SetVisible(true);
+            }
+            written += " " + panel.path + " (" + NameToString(widget.GetName()) + ")";
+        }
+    }
+    return written;
 }
 
 // The inventory V under the wardrobe (Nexus bug 1184412).
