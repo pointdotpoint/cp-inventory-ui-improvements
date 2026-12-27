@@ -92,8 +92,10 @@ def cast(x, kind):
 
 class Inventory:
     """gameuiInventoryGameController with the inventory's widgets and a clock."""
+    early = True                                    # False: without the list's own timer, to see what the general check does alone
 
-    def __init__(self, text=SCRIPT, patch=False):
+    def __init__(self, text=SCRIPT, patch=False, timers_first=False):
+        self.timers_first = timers_first            # which comes first in a frame, the game's animations or our timers, is not known
         # blanked: how often the script made shown panels disappear
         self.now, self.timers, self.playing, self.removed, self.logs, self.blanked = 0.0, [], [], [], [], 0
         self.root = self.build()
@@ -102,6 +104,7 @@ class Inventory:
             "InventoryModes": Names(), "inkanimEventType": Names(), "IsDefined": lambda x: x is not None, "Equals": lambda a, b: a == b,
             "NotEquals": lambda a, b: a != b, "ArrayPush": lambda a, x: a.append(x), "AbsF": abs, "NameToString": str, "ToString": str,
             "StrSplit": lambda s, d: s.split(d), "StringToInt": int, "ModLog": lambda n, t: self.logs.append((round(self.now, 2), t))})
+        self.m_wtListCheck, self.m_wtListWaited = None, False
         self.m_wtCloseCheck, self.m_wtCloseChecks, self.m_wtCloseLooks, self.m_wtIntroPanels = None, 0, 0, []
         self.m_wardrobeReady, self.m_mode, self.m_paperDollWidget, self.left_behind = False, "Default", Widget(self, "paperDoll"), None
         for p in PANELS:
@@ -157,6 +160,14 @@ class Inventory:
 
     def frame(self, dt):
         before, self.now = self.now, self.now + dt
+        if self.timers_first:
+            self.fire()
+            self.animate(before)
+        else:
+            self.animate(before)
+            self.fire()
+
+    def animate(self, before):
         for t0, tracks in self.playing:
             for t in tracks:
                 for i in t["tracks"] if t["path"] else ():
@@ -169,6 +180,8 @@ class Inventory:
                         w.opacity = i["to"] if k == 1 else i["from"] + k * (i["to"] - i["from"])
                     else:
                         w.at = tuple(map(float, i["to"])) if k == 1 else tuple(f + k * (e - f) for f, e in zip(i["from"], i["to"]))
+
+    def fire(self):
         for p in [p for p in self.timers if self.now >= p.end - 1e-9]:
             self.timers.remove(p)
             if p.call:
@@ -186,6 +199,9 @@ class Inventory:
     def close(self):
         """What our OnBack wrap does after Equipment-EX closed the wardrobe."""
         self.m_wtCloseChecks = 0
+        if "WardrobeTabsScheduleListCheck" in self.space and self.early:
+            self.m_wtListWaited = False
+            self.WardrobeTabsScheduleListCheck(self.space["WardrobeTabsListDelay"]())
         if "WardrobeTabsStartCloseCheck" in self.space:
             self.WardrobeTabsStartCloseCheck()
         else:
@@ -279,6 +295,7 @@ class Repair(unittest.TestCase):
         for step in (1 / 144, 1 / 60, 1 / 25, [1 / 60] * 20 + [.45], [.9, 1 / 60, 1 / 60]):
             for late in range(0, 61):
                 inv = Inventory(patch=True)
+                inv.early = False                  # an outro after the close can't happen; here it stands for anything unforeseen
                 inv.play(INTRO)
                 inv.play(OUTRO, late * .05)
                 inv.close()
@@ -292,13 +309,16 @@ class Repair(unittest.TestCase):
 
     def test_an_intro_that_starts_late_is_left_alone(self):
         for late in range(0, 40):
-            inv = Inventory(patch=True)
-            inv.close()
-            for w in map(inv.at, PANELS):
-                w.opacity = 0.0
-            inv.play(INTRO, late * .02)
-            inv.run(6)
-            self.assertEqual((inv.state(), inv.writes()), (inv.settled, {}), f"Intro {late * .02:.2f} s late")
+            for early in (False, True):
+                inv = Inventory(patch=True)
+                inv.early = early
+                inv.close()
+                for w in map(inv.at, PANELS):
+                    w.opacity = 0.0
+                inv.play(INTRO, late * .02)
+                inv.run(6)
+                self.assertEqual(inv.state(), inv.settled, f"Intro {late * .02:.2f} s late")
+                self.assertLessEqual(set(inv.writes()), {"1.9"} if early else set())      # the list may come before its buttons then
 
     def test_a_panel_a_mod_hid_stays_hidden(self):
         inv = closed(outro_after=.5, prepare=lambda i: (setattr(i.at("1.9.1.1"), "flag", False), setattr(i, "settled", i.state())))
@@ -338,6 +358,102 @@ class Repair(unittest.TestCase):
             inv.run(.4)
         inv.run(8)
         self.assertEqual((inv.state(), inv.timers), (inv.settled, []))
+
+
+STEPS = {"144": [1 / 144], "60": [1 / 60], "25": [1 / 25], "jumps as in #978": [.017, .07, .013], "one long stall": [1 / 60] * 20 + [.45], "all long": [.3]}
+
+
+def really(delay, step, timers_first=False, early=True, seconds=6.0, watch=lambda inv: None):
+    """Open, close `delay` s later: the outro starts at the opening and the Intro at the close, both as Equipment-EX plays them."""
+    inv = Inventory(patch=True, timers_first=timers_first)
+    inv.early, n = early, 0
+    inv.play(OUTRO)
+    while inv.now < delay - 1e-9:
+        inv.frame(min(step[n % len(step)], delay - inv.now))
+        n += 1
+    inv.play(INTRO)
+    inv.close()
+    inv.closed_at = inv.now
+    while inv.now < inv.closed_at + seconds:
+        inv.frame(step[n % len(step)])
+        n += 1
+        watch(inv)
+    return inv
+
+
+class List(unittest.TestCase):
+    """The RELATED list is back while its buttons still fade in, and only the list is written."""
+
+    def each(self):
+        for name, step in STEPS.items():
+            for d in range(0, 61):
+                for first in (False, True):
+                    yield d * .01, step, first, f"closed {d * .01:.2f} s after the opening, steps {name}, {'timers' if first else 'animations'} first"
+
+    def test_only_the_list_loses_and_the_outro_is_over_in_time(self):
+        end = lambda tracks: {t["path"]: max(i["start"] + i["duration"] for i in t["tracks"] if i["type"] == "Transparency")
+                              for t in tracks if t["path"] and any(i["type"] == "Transparency" for i in t["tracks"])}
+        intro, outro = end(INTRO), end(OUTRO)
+        self.assertEqual([p for p in outro if outro[p] > intro[p]], ["1.9"])
+        self.assertLess(max(outro.values()), Inventory().space["WardrobeTabsListDelay"]())
+
+    def test_list_is_full_in_time_and_stays(self):
+        lost = 0
+        for delay, step, first, what in self.each():
+            seen = []
+            inv = really(delay, step, first, watch=lambda i: seen.append((i.now - i.closed_at, i.at("1.9").opacity)))
+            due = .5 + (.05 if max(step) <= 1 / 60 else 2 * max(step) + 1e-6)      # two frames: the one that ends the wait, and the next
+            self.assertEqual({o for t, o in seen if t >= due}, {1}, what)
+            self.assertEqual(inv.state(), inv.settled, what)
+            self.assertLessEqual(set(inv.writes()), {"1.9"}, what)                 # no other panel is written
+            self.assertLessEqual(len(inv.at("1.9").writes), 2, what)               # once: opacity and visible
+            self.assertEqual(inv.timers, [], what)
+            lost += bool(inv.writes())
+        self.assertGreater(lost, 300)                                              # the fault really occurs in these
+
+    def test_without_the_early_timer_it_comes_late(self):
+        back = []
+        inv = really(.1, [1 / 60], early=False, watch=lambda i: back.append(i.now - i.closed_at) if i.at("1.9").opacity == 0 else None)
+        self.assertGreater(max(back), 1.0)
+        self.assertEqual(inv.state(), inv.settled)                                 # the general check still brings it back
+
+    def test_close_reopen_close(self):
+        for name, step in STEPS.items():
+            for first in (False, True):
+                for wait in range(0, 60, 4):
+                    for again in (.05, .2, .45, .6):
+                        inv = Inventory(patch=True, timers_first=first)
+                        n, what = 0, f"reopened {wait * .02:.2f} s after the close, closed {again} s later, steps {name}, {first}"
+                        for opening, until in ((True, .1), (False, wait * .02), (True, again), (False, 6.0)):
+                            inv.play(OUTRO if opening else INTRO)
+                            inv.m_wardrobeReady = opening
+                            if not opening:
+                                inv.close()
+                            count, end = len(sum(inv.writes().values(), [])), inv.now + until
+                            while inv.now < end - 1e-9:
+                                inv.frame(min(step[n % len(step)], end - inv.now))
+                                n += 1
+                            if opening:
+                                self.assertEqual(len(sum(inv.writes().values(), [])), count, "written while open: " + what)
+                        self.assertEqual((inv.state(), inv.timers), (inv.settled, []), what)
+                        closed = inv.now - 6.0
+                        early = [w[0] for w in inv.at("1.9").writes if closed + 1e-6 < w[0] < closed + .5 - 1e-6]
+                        self.assertEqual(early, [], "a timer of the first close wrote: " + what)
+
+    def test_leaving_the_menu_or_the_mode_before_it_fires(self):
+        m = re.search(r"cb func OnUninitialize\(\).*?\n}\n", SCRIPT, re.S)[0]
+        for field in ("m_wtCloseCheck", "m_wtListCheck"):                          # the wrap is not translated: read, not run
+            self.assertIn(f"this.{field}.Stop();", m)
+        for change in ({"m_mode": "Item"}, {"m_wardrobeReady": True}):
+            for at in (.1, .505):
+                inv = Inventory(patch=True)
+                inv.play(OUTRO)
+                inv.play(INTRO)
+                inv.close()
+                inv.run(at, 1 / 200)
+                inv.__dict__.update(change)
+                inv.run(3)
+                self.assertEqual((inv.writes(), inv.timers), ({}, []))
 
 
 class Old(unittest.TestCase):

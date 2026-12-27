@@ -28,6 +28,12 @@ private let m_wtCloseChecks: Int32;
 private let m_wtCloseLooks: Int32;
 
 @addField(gameuiInventoryGameController)
+private let m_wtListCheck: ref<inkAnimProxy>;
+
+@addField(gameuiInventoryGameController)
+private let m_wtListWaited: Bool;
+
+@addField(gameuiInventoryGameController)
 private let m_wtIntroPanels: array<ref<WardrobeTabsIntroPanel>>;
 
 @wrapMethod(gameuiInventoryGameController)
@@ -37,6 +43,8 @@ protected cb func OnBack(userData: ref<IScriptable>) -> Bool {
     if wasOpen && !this.m_wardrobeReady {
         this.m_wtCloseChecks = 0;
         this.WardrobeTabsStartCloseCheck();
+        this.m_wtListWaited = false;
+        this.WardrobeTabsScheduleListCheck(WardrobeTabsListDelay());
     }
     return result;
 }
@@ -46,6 +54,10 @@ protected cb func OnUninitialize() -> Bool {
     if IsDefined(this.m_wtCloseCheck) {
         this.m_wtCloseCheck.Stop();
         this.m_wtCloseCheck = null;
+    }
+    if IsDefined(this.m_wtListCheck) {
+        this.m_wtListCheck.Stop();
+        this.m_wtListCheck = null;
     }
     return wrappedMethod();
 }
@@ -65,18 +77,22 @@ private func WardrobeTabsStartCloseCheck() -> Void {
 }
 
 // A timer on the inventory's clock: an animation that changes nothing.
-@addMethod(gameuiInventoryGameController)
-private func WardrobeTabsScheduleCloseCheck(delay: Float) -> Void {
-    if IsDefined(this.m_wtCloseCheck) {
-        this.m_wtCloseCheck.Stop();
-    }
+public func WardrobeTabsTimer(delay: Float) -> ref<inkAnimDef> {
     let interpolator: ref<inkAnimTransparency> = new inkAnimTransparency();
     interpolator.SetDuration(delay);
     interpolator.SetStartTransparency(1.0);
     interpolator.SetEndTransparency(1.0);
     let definition: ref<inkAnimDef> = new inkAnimDef();
     definition.AddInterpolator(interpolator);
-    this.m_wtCloseCheck = this.GetRootWidget().PlayAnimation(definition);
+    return definition;
+}
+
+@addMethod(gameuiInventoryGameController)
+private func WardrobeTabsScheduleCloseCheck(delay: Float) -> Void {
+    if IsDefined(this.m_wtCloseCheck) {
+        this.m_wtCloseCheck.Stop();
+    }
+    this.m_wtCloseCheck = this.GetRootWidget().PlayAnimation(WardrobeTabsTimer(delay));
     this.m_wtCloseCheck.RegisterToCallback(inkanimEventType.OnFinish, this, n"OnWardrobeTabsCloseCheck");
 }
 
@@ -107,6 +123,43 @@ protected cb func OnWardrobeTabsCloseCheck(anim: ref<inkAnimProxy>) -> Bool {
         if this.m_wtCloseChecks < 3 {
             this.WardrobeTabsStartCloseCheck();
         }
+    }
+    return true;
+}
+
+// The RELATED list ("1.9") is the one panel the outro fades later (until 0.486 s) than the Intro
+// brings it back (0.061 s), so a wardrobe closed while the outro still runs loses the list alone.
+// It is put back here, while its buttons still fade in; at the check above it would pop in after
+// everything else. The outro starts before the close, so it is over 0.5 s after it. The timer may
+// end in the very frame of the outro's last write, so the list is written a frame later.
+public func WardrobeTabsListDelay() -> Float = 0.5;
+public func WardrobeTabsListNextFrame() -> Float = 0.01;
+
+@addMethod(gameuiInventoryGameController)
+private func WardrobeTabsScheduleListCheck(delay: Float) -> Void {
+    if IsDefined(this.m_wtListCheck) {
+        this.m_wtListCheck.Stop();
+    }
+    this.m_wtListCheck = this.GetRootWidget().PlayAnimation(WardrobeTabsTimer(delay));
+    this.m_wtListCheck.RegisterToCallback(inkanimEventType.OnFinish, this, n"OnWardrobeTabsListCheck");
+}
+
+@addMethod(gameuiInventoryGameController)
+protected cb func OnWardrobeTabsListCheck(anim: ref<inkAnimProxy>) -> Bool {
+    this.m_wtListCheck = null;
+    if this.m_wardrobeReady || NotEquals(this.m_mode, InventoryModes.Default) {
+        return false;
+    }
+    if !this.m_wtListWaited {
+        this.m_wtListWaited = true;
+        this.WardrobeTabsScheduleListCheck(WardrobeTabsListNextFrame());
+        return true;
+    }
+    let list: ref<inkWidget> = WardrobeTabsWidgetAt(this.GetRootCompoundWidget(), "1.9");
+    if IsDefined(list) && list.GetOpacity() < 0.99 {
+        list.SetOpacity(1.0);
+        list.SetVisible(true);
+        ModLog(n"WardrobeTabs", "Quick wardrobe close: RELATED list left faded, put back early");
     }
     return true;
 }
