@@ -1,0 +1,24 @@
+Jump check of the compiled scripts, Wardrobe UI Improvements 1.1.1, 27 Dec 2026 (quality bar B3).
+check_jumps.py on bundles made by the game's own compiler. The bracketed list: this version's new functions (name, length in bytes, farthest jump).
+
+== 2.31: errors 0, Wardrobe files 7, [INFO - Sun, 27 Dec 2026 22:56:15 -0300] Output successfully saved
+02b523537ab380ece9d40e052874d193811ac8190f1e27d08b9aa34092196a4f
+check_jumps exit 0
+38694 functions, 0 with a wrong jump; 293 named WardrobeTabs, farthest: (4638, 'inkPreviewGameController.WardrobeTabsBuildPacks')
+[('gameuiInventoryGameController.WardrobeTabsStartCloseCheck', 81, 36), ('gameuiInventoryGameController.WardrobeTabsScheduleCloseCheck', 188, 65), ('gameuiInventoryGameController.OnWardrobeTabsCloseCheck', 700, 290), ('gameuiInventoryGameController.WardrobeTabsScheduleListCheck', 188, 65), ('gameuiInventoryGameController.OnWardrobeTabsListCheck', 412, 182), ('WardrobeTabsIntroPanels', 973, 27), ('WardrobeTabsLookAtIntroPanels', 829, 778), ('WardrobeTabsPutBackIntroPanels', 828, 773)]
+== 2.5: errors 0, Wardrobe files 7, [INFO - Sun, 27 Dec 2026 22:56:26 -0300] Output successfully saved
+8ce538f334d7b7fbe36f3eebc40b6219c79d6f1500983b90dddae6c93699f824
+check_jumps exit 0
+41102 functions, 0 with a wrong jump; 293 named WardrobeTabs, farthest: (4638, 'inkPreviewGameController.WardrobeTabsBuildPacks')
+[('gameuiInventoryGameController.WardrobeTabsStartCloseCheck', 81, 36), ('gameuiInventoryGameController.WardrobeTabsScheduleCloseCheck', 188, 65), ('gameuiInventoryGameController.OnWardrobeTabsCloseCheck', 700, 290), ('gameuiInventoryGameController.WardrobeTabsScheduleListCheck', 188, 65), ('gameuiInventoryGameController.OnWardrobeTabsListCheck', 412, 182), ('WardrobeTabsIntroPanels', 973, 27), ('WardrobeTabsLookAtIntroPanels', 829, 778), ('WardrobeTabsPutBackIntroPanels', 828, 773)]
+== 2.51: bundle from the Snapshirt project's compile of the user's full mod set, 27 Dec 20:58, with exactly these seven script files
+d061bb66de409640c69114c9fa245156bd70173442c6b862394101431bf54b8b
+check_jumps exit 0
+63991 functions, 0 with a wrong jump; 293 named WardrobeTabs, farthest: (4638, 'inkPreviewGameController.WardrobeTabsBuildPacks')
+[('gameuiInventoryGameController.WardrobeTabsStartCloseCheck', 81, 36), ('gameuiInventoryGameController.WardrobeTabsScheduleCloseCheck', 188, 65), ('gameuiInventoryGameController.OnWardrobeTabsCloseCheck', 700, 290), ('gameuiInventoryGameController.WardrobeTabsScheduleListCheck', 188, 65), ('gameuiInventoryGameController.OnWardrobeTabsListCheck', 412, 182), ('WardrobeTabsIntroPanels', 973, 27), ('WardrobeTabsLookAtIntroPanels', 829, 778), ('WardrobeTabsPutBackIntroPanels', 828, 773)]
+
+functions over 20000 bytes on 2.51 (none on 2.31 and 2.5):
+   25143 of 32767    330484 bytes  AdvancedPoseMod.Ui.APM_IconSpans
+   18429 of 32767     24002 bytes  PhotoModeUIImprovements.PMUIEditorPanel.Action
+    5526 of 32767     33347 bytes  PhotoModeUIImprovements.PMUI_DrawKindThumb
+  118 table(s) without a jump over 1000 bytes: Run 20888, Apply 20234, RegisterNPCITEMSFORVATELIERSTOREStore 26492, Regi
