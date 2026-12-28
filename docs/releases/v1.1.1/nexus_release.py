@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Publish Wardrobe UI Improvements 1.1.1 on Nexus Mods (v3 API), one step per call.
 
-    python3 -I nexus_release.py upload|file|description|changelog|description-back --dry-run|--go
+    python3 -I nexus_release.py upload|file|description|changelog|description-back --dry-run
+    python3 -I nexus_release.py upload|file|description|changelog|description-back --go D<n>
 
   upload            sends the zip to Nexus; nothing shows on the page yet
   file              public: the uploaded zip becomes the main file and the page's version, 1.1.0 is archived
@@ -9,10 +10,12 @@
   changelog         public: adds 1.1.1 to the Changelogs tab
   description-back  the way back: puts 1.1.0's page text back
 
-Every step checks the zip's sha256 and what is live first, and refuses to repeat itself. --dry-run only reads.
+--dry-run only reads. --go needs the number of the hub's release decision and refuses, before any request to Nexus,
+unless `bin/decision show D<n>` says: kind release, mod wardrobe, version 1.1.1 in its title, answered with "go".
+Every step checks the zip's sha256 and what is live first, and refuses to repeat itself.
 The API key comes from $NEXUS_API and is never printed or written.
 """
-import base64, hashlib, html, json, os, subprocess, sys, time, urllib.error, urllib.request
+import base64, difflib, hashlib, html, json, os, re, subprocess, sys, time, urllib.error, urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -22,8 +25,34 @@ API = "https://api.nexusmods.com/v3"
 ZIP = ROOT / "dist" / f"WardrobeUIImprovements-{VERSION}.zip"
 SHA = "52146dc9f57b1c3001c6d5e0890fc27567859f86200d6784c01c3515bc68d8fc"   # the zip tested on 2.5, 2.31 and 2.51
 STATE = ROOT / "dist" / f"nexus-{VERSION}.json"                             # the upload's id; dist/ is not in git
+DECISION = "/home/pdp/nexus_mods_dev/bin/decision"
 NOTE = ("1.1.1: the inventory cards no longer flicker after closing the wardrobe with certain other mods installed, and the "
         "RELATED list comes back with the other panels. Install over the old version; settings and outfits stay.")
+
+
+def approved(ref, step):
+    """Exits unless decision `ref` is the user's "go" for this release."""
+    if not re.fullmatch(r"D[1-9][0-9]*", ref):
+        sys.exit(f"refused: {ref!r} is not a decision number (D<n>)")
+    try:
+        r = subprocess.run([DECISION, "show", ref, "--json"], capture_output=True, text=True, timeout=30)
+        d = json.loads(r.stdout) if r.returncode == 0 else None
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        d = None
+    if not isinstance(d, dict):
+        sys.exit(f"refused: can't read decision {ref}")
+    # A decision is "done" once the release is out; only the way back may still use it then.
+    states = ("answered", "done") if step == "description-back" else ("answered",)
+    wrong = [what for ok, what in (
+        (f"D{d.get('id')}" == ref, f"the tool answered with D{d.get('id')}"),
+        (d.get("kind") == "release", f"it is a {d.get('kind')} decision, not release"),
+        (d.get("slug") == "wardrobe", f"it is for {d.get('slug')}"),
+        (re.search(rf"(?<![\d.]){re.escape(VERSION)}(?![\d.]*\d)", str(d.get("title"))), f"its title doesn't name {VERSION}"),
+        (d.get("state") in states, f"its state is {d.get('state')}"),
+        ((d.get("answer") or {}).get("choice") == "go", f"the answer is {(d.get('answer') or {}).get('choice')}"),
+    ) if not ok]
+    if wrong:
+        sys.exit(f"refused: {ref} doesn't approve this release: " + "; ".join(wrong))
 
 
 def call(method, url, body=None, raw=None, headers=None):
@@ -97,7 +126,9 @@ def replace_text(expected, name, new, dry):
     if live != plain(expected):
         sys.exit(f"the live page text is not {name}'s any more: merge by hand first")
     if dry:
-        return print(f"the live page has {name}'s text; would replace it ({len(new)} characters)")
+        print(f"the live page has {name}'s text; would replace it ({len(new)} characters). The change:")
+        return print("\n".join(l for l in difflib.unified_diff(plain(expected).split("\n"), plain(new).split("\n"), lineterm="", n=0)
+                               if l[:1] in "+-" and l[:3] not in ("+++", "---")))
     call("PATCH", f"{API}/mods/{MOD}", {"description": new})
     same = plain(call("GET", f"{API}/mods/{MOD}")["description"]) == plain(new)
     print("description replaced, read back equal" if same else "description sent, but it reads back DIFFERENT: look at the page")
@@ -121,17 +152,27 @@ def changelog(s, dry):
     print("changelog posted")
 
 
-if __name__ == "__main__":
-    steps = {"upload": upload, "file": file, "description": description, "changelog": changelog,
-             "description-back": description_back}
-    if len(sys.argv) != 3 or sys.argv[1] not in steps or sys.argv[2] not in ("--dry-run", "--go"):
+STEPS = {"upload": upload, "file": file, "description": description, "changelog": changelog,
+         "description-back": description_back}
+
+
+def main(argv):
+    dry = argv[1:] == ["--dry-run"]
+    if argv[:1] == [] or argv[0] not in STEPS or not (dry or argv[1:2] == ["--go"] and len(argv) <= 3):
         sys.exit(__doc__)
+    if not dry:
+        if len(argv) != 3:
+            sys.exit("refused: --go needs the number of the approved release decision, D<n>")
+        approved(argv[2], argv[0])
     if hashlib.sha256(ZIP.read_bytes()).hexdigest() != SHA:
         sys.exit("the zip is not the tested one")
     if len(NOTE) > 255:
         sys.exit("the file description is over 255 characters")
     state = json.loads(STATE.read_text()) if STATE.exists() else {}
-    dry = sys.argv[2] == "--dry-run"
-    steps[sys.argv[1]](state, dry)
+    STEPS[argv[0]](state, dry)
     if not dry:
         STATE.write_text(json.dumps(state))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
