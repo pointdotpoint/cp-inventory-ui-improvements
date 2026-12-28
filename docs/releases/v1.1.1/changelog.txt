@@ -1,0 +1,2 @@
+Fixed: with certain other mods installed (for example MIME together with the Hide Hub Buttons Patch for Equipment-EX), the cards in the inventory flickered up to three times after you closed the wardrobe or went back from a clothing slot.
+Fixed: after closing the wardrobe, especially right after opening it, the RELATED list in the inventory could come back later than the other panels. It now comes back with them.
